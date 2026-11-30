@@ -31,6 +31,9 @@ PY_PAYLOAD="${PY_PAYLOAD:-$OUT/rootfs/zone1-python}"
 RKLLM_DEPLOY="${RKLLM_DEPLOY:-$HOME/workspace/rkllm-deploy}"
 RKLLM_LIB="${RKLLM_LIB:-$RKLLM_DEPLOY/zone1-bundle/demo_Linux_aarch64/lib/librkllmrt.so}"
 CLKSET_CC="${CLKSET_CC:-$HOME/data/Linux6.1_SDK/Firefly_SDK/prebuilts/gcc/linux-x86/aarch64/gcc-arm-10.3-2021.07-x86_64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-gcc}"
+# fetch-inputs.sh stages the runtime under out/rkllm; prefer it when present.
+[ -f "$RKLLM_LIB" ] || [ ! -f "$OUT/rkllm/librkllmrt.so" ] || \
+    RKLLM_LIB="$OUT/rkllm/librkllmrt.so"
 OVERLAY="$PROG/build/rootfs-overlay.py"
 SVC="$PROG/build/services"
 NET="$PROG/build/network"

@@ -53,13 +53,16 @@ LINUX_SDK=~/data/haier/linux61_sdk \
 ANDROID_SDK=~/data/haier/android14_sdk \
 program/sdk-patches/apply.sh
 
-# 2. hvisor + Linux + U-Boot + hvisor-tool + zone DTB
+# 2. 准备外部输入（模型/runtime/amp/trust/parameter/zone1-python 等）
+program/build/fetch-inputs.sh
+
+# 3. hvisor + Linux + U-Boot + hvisor-tool + zone DTB
 program/build/run.sh
 
-# 3. Android 14 非 GKI 产物
+# 4. Android 14 非 GKI 产物
 program/build/run-android.sh
 
-# 4. zone2 Android 镜像、rootfs、hvisor_boot、deploy
+# 5. zone2 Android 镜像、rootfs、hvisor_boot、deploy
 program/build/update-android-zone2.sh
 program/build/make-rootfs.sh
 program/build/make-deploy.sh

@@ -50,8 +50,11 @@ dd if=/dev/zero of="$D/bootloader/misc.img" bs=1M count=4 conv=notrunc status=no
 install -m 0644 "$D/bootloader/misc.img" "$IMAGE/misc.img"
 
 # 3. Update package.
-install -m 0644 "$OUT/final/parameter.txt" "$D/parameter.txt"
-install -m 0644 "$OUT/final/parameter.txt" "$IMAGE/parameter.txt"
+PARAMETER_FILE="${PARAMETER_FILE:-$OUT/final/parameter.txt}"
+[ -f "$PARAMETER_FILE" ] || PARAMETER_FILE="$HAIER/program/inputs/parameter.txt"
+[ -f "$PARAMETER_FILE" ] || { echo "missing parameter.txt" >&2; exit 1; }
+install -m 0644 "$PARAMETER_FILE" "$D/parameter.txt"
+install -m 0644 "$PARAMETER_FILE" "$IMAGE/parameter.txt"
 cat > "$D/package-file" <<'EOF'
 package-file    package-file
 bootloader      MiniLoaderAll.bin

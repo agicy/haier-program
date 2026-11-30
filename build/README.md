@@ -25,6 +25,7 @@ U-Boot DTS/header）由 `program/sdk-patches/apply.sh` 刷入新解压的 SDK。
 
 ```bash
 cd ~/data/haier/program/build
+./fetch-inputs.sh      # model/rkllm/amp/trust/parameter/zone1-python
 ./run.sh
 ```
 
