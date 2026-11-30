@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Sysoul x3300 RK3588 Android product DTS.
+ * The hvisor zone2 runtime DTB is maintained in the hvisor platform tree;
+ * this board-named DTS is for the Android boot image build.
+ */
+#include "rk3588-evb1-lp4-v10.dts"
+
+/ {
+	model = "Sysoul x3300 RK3588 Android Board";
+	compatible = "rockchip,sysoul-x3300", "rockchip,rk3588";
+};

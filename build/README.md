@@ -1,16 +1,24 @@
 # Build container（Ubuntu 22.04.5）
 
-这套文件是 hvisor / Linux 6.1 SDK 的构建脚手架。构建代码统一放在
-`program/build/`，SDK 原始目录不在这里修改。
+这套文件是 hvisor / Linux 6.1 / Android 14 的构建与部署脚手架。构建
+脚本放在 `program/build/`；板级 SDK 文件（DTS、defconfig、产品 makefile、
+U-Boot DTS/header）由 `program/sdk-patches/apply.sh` 刷入新解压的 SDK。
+容器内的写操作仍然只落在 `program/build/overlay/upper`，lower SDK 不变。
 
 ## 前置条件
 
 - Docker 可用；
-- `~/data/haier/linux61_sdk` 已解压（只读 lower）；
-- `~/data/haier/hvisor` 已 clone，且 `hvisor-tool` 是 monorepo 内的目录；
+- `~/data/haier/linux61_sdk` 已解压（只读 lower），并执行过
+  `program/sdk-patches/apply.sh` 刷入板级 DTS/defconfig/U-Boot 文件；
+- `~/data/haier/android14_sdk` 已解压并 local sync，且执行过
+  `program/sdk-patches/apply.sh`（Android 板级 product/kernel 文件）；
+- `~/data/haier/hvisor` 已 clone 到 `luanlai/haier`，且 `hvisor-tool` 是
+  monorepo 内的目录；
 - `hvisor-tool/cJSON` 子模块已初始化；
 - `~/data/haier/out` 用于接收最终产物；
 - 模型目录默认 `~/workspace/rkllm-deploy/models`，可用 `MODEL_DIR` 覆盖；
+- 其余预编译输入（Debian base、模型、librkllmrt、zone1-python、amp/trust/
+  MiniLoader/parameter）见 `program/inputs.md`；
 - 宿主机有 `fuse-overlayfs` 或可用的 `sudo mount -t overlay`。
 
 ## 使用
@@ -94,18 +102,26 @@ out/hvisor_boot.ext4         512 MiB
 unit 写入 base 镜像，base 自身保留原来的属主；整个过程不需要 root。
 `make-hvisor-boot.sh` 会再刷新 zone1 initramfs/DTB 的 initrd 窗口。
 
-Android zone2 有一个容易混淆的点：该 product 是 GKI，`TARGET_NO_KERNEL=true`，
-Android 的 `boot.img` 来自 GKI APEX 的预编译镜像（kernel 约 35.3 MB），
-**不包含** `sysoul_x3300.config` 里的 virtio 选项。hvisor-tool 实际加载的是
-kernel-6.1 构建出的 vendor `Image`（约 36.0 MB，`PRODUCT_OUT/kernel`），
-由 `update-android-zone2.sh` 写入 `out/hvisor_boot-tree/zone2-android14-Image`
-并同步到 zone0 rootfs 的 `/opt/hvisor/`。preflight 会检查这个 Image 是否包含
-`virtio_mmio`/`virtio_blk`/`virtio_console`。
+Android zone2 现在使用**非 GKI** 构建：`BOARD_BUILD_GKI=false`，kernel 配置为
+`rockchip_defconfig + android-14.config + sysoul_x3300.config`，virtio/SCMI 等
+驱动 built-in。`boot.img` 只有一个 first-stage ramdisk（静态 `/init` +
+根目录 `fstab.rk30board`），没有 init_boot/vendor_boot 拆分。
+
+`update-android-zone2.sh` 解包 `boot.img`，把 kernel 写成
+`out/hvisor_boot-tree/zone2-android14-Image`、把 ramdisk 写成
+`zone2-android14-ramdisk`，zone2 config 只有一个 module，加载地址
+`0x5b000000`；同时同步到 zone0 rootfs 的 `/opt/hvisor/`。preflight 会检查
+Image 里的 virtio/SCMI 配置、单 ramdisk 窗口、ramdisk 里的 `init`/`fstab`，
+以及 fake dclk 节点。
 
 zone0 启动时由 `zone0-net.service` 建 bridge/tap，`hvisor-virtio.service`
-启动 virtio backend 并等待 `/run/hvisor-virtio.ready`，`hvisor-zones.service`
-再幂等启动 zone1/zone2，最后由 `zone0-dhcp.service`（dnsmasq）按 MAC
-固定分配 `192.168.255.3`（zone1）和 `192.168.255.4`（zone2）。
+启动 virtio backend；`wait-virtio-ready.sh` 等 virtio 设备就绪，并按
+journal 里的 pty 编号为 zone1/zone2 各启动一个 console reader（避免 guest
+console 背压），然后 touch `/run/hvisor-virtio.ready`。随后
+`hvisor-dclk.service` 用 `clkset` 把 root 侧真实 `dclk_vop3` 设为
+62,526,316 Hz，`hvisor-zones.service` 再幂等启动 zone1/zone2，最后由
+`zone0-dhcp.service`（dnsmasq）按 MAC 固定分配 `192.168.255.3`（zone1）和
+`192.168.255.4`（zone2）。
 
 ## 重要约束
 

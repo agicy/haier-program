@@ -1,0 +1,7 @@
+<permissions>
+    <!-- No WiFi hardware on this board, but system_server expects both
+         features to be declared together: declaring only wifi.direct made
+         WifiP2pService/WifiInjector crash during boot. -->
+    <feature name="android.hardware.wifi" />
+    <feature name="android.hardware.wifi.direct" />
+</permissions>

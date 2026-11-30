@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Sysoul x3300 RK3588 U-Boot device tree.
+ * The board is RK3588 EVB-derived; the hvisor board DTB remains
+ * sysoul_iron.dts and is loaded separately by boot.scr.
+ */
+#include "rk3588-evb.dts"
+
+/ {
+	model = "Sysoul x3300 RK3588 Board";
+	compatible = "rockchip,sysoul-x3300", "rockchip,rk3588";
+};
+
+/* The TF card slot shares GPIO4_D4/D5 with UART5 M0.  UART5 is owned by
+ * the AMP/RT-Thread MCU firmware, so U-Boot must not claim the SD pins. */
+&sdmmc {
+	status = "disabled";
+};
+
+&uart5 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart5m0_xfer>;
+	status = "disabled";
+};

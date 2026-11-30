@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Sysoul x3300 RK3588 Linux device tree.
+ * The hvisor zone0/zone1 DTBs are maintained under the hvisor repo;
+ * this wrapper gives the Linux SDK a board-named DTS for build use.
+ */
+#include "rk3588-evb7-v11-linux.dts"
+
+/ {
+	model = "Sysoul x3300 RK3588 Board";
+	compatible = "rockchip,sysoul-x3300", "rockchip,rk3588";
+};

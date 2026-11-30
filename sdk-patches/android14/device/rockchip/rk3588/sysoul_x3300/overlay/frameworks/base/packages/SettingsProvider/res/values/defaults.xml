@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Product defaults for the zone2 Android display: keep the panel on,
+     full brightness, fixed rotation 3 (600x1024). -->
+<resources>
+    <integer name="def_screen_off_timeout">2147483647</integer>
+    <integer name="def_screen_brightness">255</integer>
+    <bool name="def_screen_brightness_automatic_mode">false</bool>
+    <bool name="def_accelerometer_rotation">false</bool>
+    <integer name="def_user_rotation">3</integer>
+</resources>
