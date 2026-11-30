@@ -1,0 +1,12 @@
+[Unit]
+Description=zone0 bridge and virtio-net taps
+After=network.target
+Before=hvisor-virtio.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/hvisor/network/zone0-net.sh
+
+[Install]
+WantedBy=multi-user.target

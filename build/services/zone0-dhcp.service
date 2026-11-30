@@ -1,0 +1,28 @@
+[Unit]
+Description=zone0 DHCP for zone1/zone2 virtio-net
+After=zone0-net.service
+Requires=zone0-net.service
+
+[Service]
+Type=simple
+# MAC bindings:
+#   zone1 00:11:22:33:44:55 -> 192.168.255.3
+#   zone2 02:00:00:00:01:02 -> 192.168.255.4
+ExecStart=/usr/sbin/dnsmasq \
+    --keep-in-foreground \
+    --conf-file=/dev/null \
+    --interface=br0 \
+    --bind-interfaces \
+    --dhcp-range=192.168.255.100,192.168.255.200,255.255.255.0,12h \
+    --dhcp-host=00:11:22:33:44:55,192.168.255.3,zone1 \
+    --dhcp-host=02:00:00:00:01:02,192.168.255.4,zone2 \
+    --dhcp-option=3,192.168.255.2 \
+    --dhcp-option=6,192.168.255.2 \
+    --dhcp-authoritative \
+    --pid-file=/run/zone0-dnsmasq.pid \
+    --dhcp-leasefile=/run/zone0-dnsmasq.leases
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

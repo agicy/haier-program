@@ -1,0 +1,20 @@
+[Unit]
+Description=hvisor virtio backend
+After=network.target zone0-net.service
+Wants=zone0-net.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/hvisor
+ExecStartPre=/bin/sh -c 'grep -q "^hvisor " /proc/modules || insmod /opt/hvisor/hvisor.ko'
+ExecStart=/opt/hvisor/hvisor virtio start /opt/hvisor/configs/zones-npu-android.json
+# virtio start is asynchronous; block the unit start until the backend has
+# had time to create the virtio devices, then expose a readiness marker.
+ExecStartPost=/opt/hvisor/wait-virtio-ready.sh
+# Remove the readiness marker when the backend stops/restarts.
+ExecStopPost=/bin/rm -f /run/hvisor-virtio.ready
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

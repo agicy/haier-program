@@ -1,0 +1,5 @@
+# Host-side overlay/merged SDK tree and build scratch output.
+build/overlay/
+build/__pycache__/
+**/__pycache__/
+*.pyc

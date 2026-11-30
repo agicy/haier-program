@@ -1,0 +1,50 @@
+#!/bin/busybox sh
+# zone0 / root-linux early userspace.
+#
+# This initramfs is NOT embedded in the kernel Image. boot.scr loads it at
+# 0x24000000 and zone0.dtb carries linux,initrd-start/end, so the zone0
+# script and the zone1 script stay independent.
+#
+# zone0 rootfs is the eMMC zone0_rootfs partition (mmcblk0p7); zone0_data
+# (mmcblk0p8) provides the overlay upper/work. There is intentionally no
+# /dev/vda fallback here: virtio-blk belongs to zone1/zone2, not to zone0.
+
+/bin/busybox mount -t proc proc /proc
+/bin/busybox mount -t sysfs sysfs /sys
+/bin/busybox mount -t devtmpfs devtmpfs /dev
+
+ROOT=/dev/mmcblk0p7
+DATA=/dev/mmcblk0p8
+
+# The SDHCI/eMMC probe can be asynchronous; rootwait only helps the kernel's
+# own root mount, not an initramfs. Wait for the eMMC partition before
+# deciding that it is missing.
+i=0
+while [ "$i" -lt 100 ] && [ ! -b "$ROOT" ]; do
+    /bin/busybox sleep 0.1
+    i=$((i + 1))
+done
+
+if [ ! -b "$ROOT" ]; then
+    echo "zone0: eMMC root $ROOT not found"
+    /bin/busybox ls -l /dev/mmcblk* /dev/vd* 2>/dev/null
+    exec /bin/busybox sh
+fi
+
+/bin/busybox mkdir -p /lower /data /newroot
+
+if [ -b "$DATA" ]; then
+    /bin/busybox mount -o ro "$ROOT" /lower || exec /bin/busybox sh
+    /bin/busybox mount "$DATA" /data || exec /bin/busybox sh
+    /bin/busybox mkdir -p /data/overlay/upper /data/overlay/work
+    /bin/busybox mount -t overlay overlay \
+        -o lowerdir=/lower,upperdir=/data/overlay/upper,workdir=/data/overlay/work \
+        /newroot || exec /bin/busybox sh
+    /bin/busybox mkdir -p /newroot/data
+    /bin/busybox mount --bind /data /newroot/data
+else
+    echo "zone0: $DATA not found; booting without data overlay" >&2
+    /bin/busybox mount "$ROOT" /newroot || exec /bin/busybox sh
+fi
+
+exec /bin/busybox switch_root /newroot /sbin/init

@@ -1,0 +1,13 @@
+[Unit]
+Description=hvisor zones
+After=hvisor-virtio.service
+Requires=hvisor-virtio.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/hvisor
+ExecStart=/opt/hvisor/start-zones.sh
+
+[Install]
+WantedBy=multi-user.target

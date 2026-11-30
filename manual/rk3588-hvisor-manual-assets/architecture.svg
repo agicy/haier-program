@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" role="img" aria-label="RK3588 hvisor 多 zone 总体架构">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .t { font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+      .title { font-size: 24px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #64748b; }
+      .h { font-size: 15px; font-weight: 700; fill: #0f172a; }
+      .b { font-size: 12px; fill: #334155; }
+      .s { font-size: 11px; fill: #64748b; }
+      .arrow { stroke: #64748b; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+      .box { fill: #ffffff; stroke: #d5dbe3; stroke-width: 1.3; rx: 12; }
+    </style>
+  </defs>
+  <rect width="1200" height="760" fill="#f8fafc"/>
+  <text x="40" y="42" class="t title">RK3588 hvisor 多 zone 总体架构</text>
+  <text x="40" y="66" class="t sub">单 eMMC · 无 TF 卡 · zone0 Linux + zone1 AI + zone2 Android + PMU M0 RT-Thread</text>
+
+  <rect x="40" y="92" width="1120" height="58" rx="12" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="62" y="116" class="t h">U-Boot（eMMC）</text>
+  <text x="62" y="136" class="t b">boot.scr · CONFIG_BOOTDELAY=5 · CONFIG_AMP / CONFIG_ROCKCHIP_AMP · FIT 签名可选</text>
+  <text x="1010" y="126" class="t s">loader / security / uboot / trust / misc</text>
+
+  <path class="arrow" d="M 600 150 L 600 186"/>
+  <rect x="40" y="190" width="1120" height="64" rx="12" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="62" y="216" class="t h">hvisor.bin + board DTB</text>
+  <text x="62" y="238" class="t b">limit 分支：MAX_ZONE_NUM 16 · MAX_DEVS 128 · CONFIG_MAGIC_VERSION 7</text>
+  <text x="1010" y="226" class="t s">0x500000 / 0x400000</text>
+
+  <path class="arrow" d="M 195 254 L 195 292"/>
+  <path class="arrow" d="M 455 254 L 455 292"/>
+  <path class="arrow" d="M 715 254 L 715 292"/>
+  <path class="arrow" d="M 975 254 L 975 292"/>
+
+  <rect x="40" y="298" width="270" height="330" rx="14" fill="#ffffff" stroke="#93c5fd"/>
+  <rect x="40" y="298" width="270" height="42" rx="14" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="60" y="325" class="t h">zone0 · root Linux</text>
+  <text x="60" y="365" class="t b">Debian 12 · rootfs ro</text>
+  <text x="60" y="388" class="t b">full-root overlay</text>
+  <text x="60" y="411" class="t b">hvisor-tool / hvisor.ko</text>
+  <text x="60" y="434" class="t b">eMMC GPT · 网络</text>
+  <text x="60" y="457" class="t b">hvisor_boot 512MiB</text>
+  <text x="60" y="492" class="t s">CPU 0–1</text>
+  <text x="60" y="514" class="t s">system 8GiB + data 8GiB</text>
+  <rect x="58" y="540" width="234" height="62" rx="9" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="70" y="562" class="t s">存储/启动管理</text>
+  <text x="70" y="581" class="t s">zone1/zone2 服务入口</text>
+
+  <rect x="330" y="298" width="270" height="330" rx="14" fill="#ffffff" stroke="#99f6e4"/>
+  <rect x="330" y="298" width="270" height="42" rx="14" fill="#f0fdfa" stroke="#99f6e4"/>
+  <text x="350" y="325" class="t h">zone1 · AI Linux</text>
+  <text x="350" y="365" class="t b">Debian 12 · rootfs ro</text>
+  <text x="350" y="388" class="t b">RKNN / RKLLM 1.3.0</text>
+  <text x="350" y="411" class="t b">MiniCPM4-0.5B（577MiB）</text>
+  <text x="350" y="434" class="t b">Flask + gunicorn :8080</text>
+  <text x="350" y="457" class="t b">静态 public/ + SSE</text>
+  <text x="350" y="492" class="t s">CPU 4–7 · RAM ≈8GiB</text>
+  <text x="350" y="514" class="t s">system 12GiB + data 16GiB</text>
+  <rect x="348" y="540" width="234" height="62" rx="9" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="360" y="562" class="t s">/api/chat · /api/status</text>
+  <text x="360" y="581" class="t s">/api/metrics · 无历史</text>
+
+  <rect x="620" y="298" width="270" height="330" rx="14" fill="#ffffff" stroke="#fdba74"/>
+  <rect x="620" y="298" width="270" height="42" rx="14" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="640" y="325" class="t h">zone2 · Android guest</text>
+  <text x="640" y="365" class="t b">vda: 8GiB 系统 raw</text>
+  <text x="640" y="388" class="t b">嵌套 GPT · 无 userdata</text>
+  <text x="640" y="411" class="t b">vdb: 8GiB zone2_data</text>
+  <text x="640" y="434" class="t b">GPT · userdata</text>
+  <text x="640" y="457" class="t b">fstab /dev/block/vdb1</text>
+  <text x="640" y="492" class="t s">CPU 2–3</text>
+  <text x="640" y="514" class="t s">non-A/B · super 3112MiB</text>
+  <rect x="638" y="540" width="234" height="62" rx="9" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="650" y="562" class="t s">SELinux userdata_block_device</text>
+  <text x="650" y="581" class="t s">metadata 留系统盘</text>
+
+  <rect x="910" y="298" width="250" height="330" rx="14" fill="#ffffff" stroke="#86efac"/>
+  <rect x="910" y="298" width="250" height="42" rx="14" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="930" y="325" class="t h">AMP · PMU Cortex-M0</text>
+  <text x="930" y="365" class="t b">RT-Thread</text>
+  <text x="930" y="388" class="t b">amp 分区 16MiB</text>
+  <text x="930" y="411" class="t b">UART5 M0 1.5M</text>
+  <text x="930" y="434" class="t b">GPIO4_D4/D5</text>
+  <text x="930" y="457" class="t b">无需 rpmsg</text>
+  <text x="930" y="492" class="t s">load 0x07b00000</text>
+  <text x="930" y="514" class="t s">rpmsg 预留 0x07c00000</text>
+  <rect x="928" y="540" width="214" height="62" rx="9" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="940" y="562" class="t s">U-Boot fit_standalone_release</text>
+  <text x="940" y="581" class="t s">串口输出验证</text>
+
+  <rect x="40" y="656" width="1120" height="62" rx="12" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="62" y="680" class="t h">hvisor-tool · virtio 总线</text>
+  <text x="62" y="701" class="t b">virtio-blk（zone1 rootfs/data；zone2 system/userdata） · virtio-console · virtio-net · SCMI</text>
+  <text x="1015" y="690" class="t s">CPU 4–7 / 2–3</text>
+
+  <path class="arrow" d="M 175 628 C 175 646, 450 646, 450 656"/>
+  <path class="arrow" d="M 455 628 C 455 646, 720 646, 720 656"/>
+  <text x="490" y="734" class="t s">数据路径：zone0 hvisor-tool 管理块设备；zone1/zone2 通过 virtio 访问；AMP 独立运行</text>
+</svg>

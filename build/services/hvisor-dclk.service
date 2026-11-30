@@ -1,0 +1,13 @@
+[Unit]
+Description=Set VOP dclk for zone2 display (62.5MHz workaround)
+After=hvisor-virtio.service
+Before=hvisor-zones.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/hvisor/set-dclk.sh
+RemainAfterExit=yes
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

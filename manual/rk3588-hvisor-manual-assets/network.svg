@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" role="img" aria-label="三个 zone 的网络拓扑与地址">
+  <defs>
+    <marker id="arrow6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .t { font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+      .title { font-size: 23px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #64748b; }
+      .h { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .b { font-size: 11px; fill: #334155; }
+      .s { font-size: 10px; fill: #64748b; }
+      .c { font-size: 10px; font-family: "JetBrains Mono", Consolas, monospace; fill: #1e3a8a; }
+      .a { stroke: #64748b; stroke-width: 1.6; fill: none; marker-end: url(#arrow6); }
+      .d { stroke: #2563eb; stroke-width: 1.6; fill: none; marker-end: url(#arrow6); stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+  <rect width="1200" height="600" fill="#f8fafc"/>
+  <text x="40" y="42" class="t title">三个 zone 的网络拓扑</text>
+  <text x="40" y="66" class="t sub">PC/服务器 .1 ↔ zone0 br0 .2 ↔ tap0/tap1 ↔ zone1 .3 / zone2 .4；服务在 zone1:8080</text>
+
+  <rect x="40" y="110" width="250" height="92" rx="12" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="58" y="136" class="t h">PC / 服务器</text>
+  <text x="58" y="158" class="t c">192.168.255.1/24</text>
+  <text x="58" y="178" class="t b">SSH / 浏览器 / TFTP</text>
+
+  <rect x="370" y="100" width="430" height="112" rx="12" fill="#dbeafe" stroke="#93c5fd"/>
+  <text x="390" y="126" class="t h">zone0 · root Linux</text>
+  <text x="390" y="148" class="t c">br0 192.168.255.2/24</text>
+  <text x="390" y="168" class="t b">hvisor-tool · DHCP/NAT（可选）</text>
+  <text x="390" y="188" class="t s">成员：eth0 / tap0 / tap1</text>
+
+  <path class="a" d="M 290 156 L 370 156"/>
+  <text x="300" y="146" class="t s">eth0</text>
+
+  <rect x="330" y="260" width="220" height="46" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="346" y="279" class="t h">tap0</text>
+  <text x="346" y="296" class="t s">zone1 的 virtio-net</text>
+  <rect x="600" y="260" width="220" height="46" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="616" y="279" class="t h">tap1</text>
+  <text x="616" y="296" class="t s">zone2 的 virtio-net</text>
+
+  <path class="a" d="M 480 212 L 440 260"/>
+  <path class="a" d="M 690 212 L 710 260"/>
+  <path class="a" d="M 440 306 L 410 370"/>
+  <path class="a" d="M 710 306 L 740 370"/>
+
+  <rect x="250" y="376" width="280" height="96" rx="12" fill="#f0fdfa" stroke="#99f6e4"/>
+  <text x="268" y="402" class="t h">zone1 · AI Linux</text>
+  <text x="268" y="424" class="t c">eth0 192.168.255.3/24</text>
+  <text x="268" y="444" class="t b">Flask + gunicorn :8080</text>
+  <text x="268" y="462" class="t s">default via 192.168.255.2</text>
+
+  <rect x="610" y="376" width="280" height="96" rx="12" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="628" y="402" class="t h">zone2 · Android</text>
+  <text x="628" y="424" class="t c">eth0 192.168.255.4/24</text>
+  <text x="628" y="444" class="t b">Chrome / WebView</text>
+  <text x="628" y="462" class="t s">default via 192.168.255.2</text>
+
+  <path class="d" d="M 610 420 C 570 510, 500 500, 530 420"/>
+  <text x="470" y="520" class="t s">浏览器访问 http://192.168.255.3:8080/</text>
+
+  <rect x="40" y="542" width="1120" height="38" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="58" y="566" class="t b">关键：tap0/tap1 必须先创建并加入 br0，再执行 hvisor virtio start；zone1/zone2 使用静态 IP，默认路由指向 zone0。</text>
+</svg>

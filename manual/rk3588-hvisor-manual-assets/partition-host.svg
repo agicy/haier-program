@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" role="img" aria-label="Host eMMC GPT 分区布局">
+  <defs>
+    <style>
+      .t { font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+      .title { font-size: 23px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #64748b; }
+      .h { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .b { font-size: 11px; fill: #334155; }
+      .s { font-size: 10px; fill: #64748b; }
+      .l { font-size: 11px; fill: #ffffff; font-weight: 700; }
+    </style>
+  </defs>
+  <rect width="1200" height="620" fill="#f8fafc"/>
+  <text x="40" y="42" class="t title">Host eMMC GPT 分区布局</text>
+  <text x="40" y="66" class="t sub">总计约 60.53GiB 已用 + 58.7GiB spare；图中宽度不代表真实比例</text>
+
+  <text x="40" y="104" class="t h">1) bootloader + hvisor_boot + amp（共 548MiB）</text>
+  <g>
+    <rect x="40" y="118" width="80" height="54" rx="5" fill="#475569"/>
+    <text x="52" y="147" class="t l">loader</text>
+    <text x="52" y="161" class="t s" fill="#f8fafc">4M</text>
+    <rect x="124" y="118" width="80" height="54" rx="5" fill="#64748b"/>
+    <text x="136" y="147" class="t l" fill="#ffffff">security</text>
+    <text x="136" y="161" class="t s" fill="#e2e8f0">4M</text>
+    <rect x="208" y="118" width="80" height="54" rx="5" fill="#64748b"/>
+    <text x="220" y="147" class="t l" fill="#ffffff">uboot</text>
+    <text x="220" y="161" class="t s" fill="#e2e8f0">4M</text>
+    <rect x="292" y="118" width="80" height="54" rx="5" fill="#64748b"/>
+    <text x="304" y="147" class="t l" fill="#ffffff">trust</text>
+    <text x="304" y="161" class="t s" fill="#e2e8f0">4M</text>
+    <rect x="376" y="118" width="80" height="54" rx="5" fill="#64748b"/>
+    <text x="388" y="147" class="t l" fill="#ffffff">misc</text>
+    <text x="388" y="161" class="t s" fill="#e2e8f0">4M</text>
+    <rect x="460" y="118" width="560" height="54" rx="5" fill="#2563eb"/>
+    <text x="480" y="147" class="t l">hvisor_boot（ext4）</text>
+    <text x="480" y="161" class="t s" fill="#dbeafe">512MiB：hvisor.bin / DTB / Image / zone1 kernel / boot.scr</text>
+    <rect x="1024" y="118" width="136" height="54" rx="5" fill="#15803d"/>
+    <text x="1040" y="147" class="t l">amp</text>
+    <text x="1040" y="161" class="t s" fill="#dcfce7">16MiB</text>
+  </g>
+
+  <text x="40" y="224" class="t h">2) 三个系统盘 + 三个数据盘 + spare</text>
+  <g>
+    <rect x="40" y="240" width="86" height="74" rx="6" fill="#2563eb"/>
+    <text x="52" y="266" class="t l">&lt; 8GiB</text>
+    <text x="52" y="283" class="t b" fill="#ffffff">zone0</text>
+    <text x="52" y="299" class="t b" fill="#ffffff">rootfs</text>
+    <rect x="130" y="240" width="86" height="74" rx="6" fill="#3b82f6"/>
+    <text x="142" y="266" class="t l" fill="#ffffff">8GiB</text>
+    <text x="142" y="283" class="t b" fill="#ffffff">zone0</text>
+    <text x="142" y="299" class="t b" fill="#ffffff">data</text>
+    <rect x="220" y="240" width="118" height="74" rx="6" fill="#0f766e"/>
+    <text x="232" y="266" class="t l">&lt; 12GiB</text>
+    <text x="232" y="283" class="t b" fill="#ffffff">zone1</text>
+    <text x="232" y="299" class="t b" fill="#ffffff">rootfs</text>
+    <rect x="342" y="240" width="146" height="74" rx="6" fill="#14b8a6"/>
+    <text x="354" y="266" class="t l" fill="#ffffff">16GiB</text>
+    <text x="354" y="283" class="t b" fill="#ffffff">zone1</text>
+    <text x="354" y="299" class="t b" fill="#ffffff">data</text>
+    <rect x="492" y="240" width="86" height="74" rx="6" fill="#ea580c"/>
+    <text x="504" y="266" class="t l" fill="#ffffff">8GiB</text>
+    <text x="504" y="283" class="t b" fill="#ffffff">zone2</text>
+    <text x="504" y="299" class="t b" fill="#ffffff">system</text>
+    <rect x="582" y="240" width="86" height="74" rx="6" fill="#f97316"/>
+    <text x="594" y="266" class="t l" fill="#ffffff">8GiB</text>
+    <text x="594" y="283" class="t b" fill="#ffffff">zone2</text>
+    <text x="594" y="299" class="t b" fill="#ffffff">userdata</text>
+    <rect x="672" y="240" width="488" height="74" rx="6" fill="#e5e7eb" stroke="#cbd5e1"/>
+    <text x="700" y="270" class="t h" fill="#475569">spare 58.7GiB</text>
+    <text x="700" y="289" class="t s">eMMC over-provisioning / OTA / Android 扩容</text>
+  </g>
+
+  <g>
+    <rect x="40" y="348" width="14" height="14" fill="#2563eb"/><text x="60" y="360" class="t s">Linux 系统盘</text>
+    <rect x="170" y="348" width="14" height="14" fill="#3b82f6"/><text x="190" y="360" class="t s">Linux 数据盘</text>
+    <rect x="300" y="348" width="14" height="14" fill="#ea580c"/><text x="320" y="360" class="t s">Android 系统盘</text>
+    <rect x="450" y="348" width="14" height="14" fill="#f97316"/><text x="470" y="360" class="t s">Android userdata</text>
+  </g>
+
+  <g>
+    <rect x="40" y="392" width="1120" height="150" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="60" y="418" class="t h">关键数据</text>
+    <text x="60" y="442" class="t b">loader 0–4MiB｜security 4–8｜uboot 8–12｜trust 12–16｜misc 16–20</text>
+    <text x="60" y="463" class="t b">hvisor_boot 20–532MiB｜amp 532–548MiB｜zone0_rootfs 548–8740MiB</text>
+    <text x="60" y="484" class="t b">zone0_data 8740–16932MiB｜zone1_rootfs 16932–29220MiB｜zone1_data 29220–45604MiB</text>
+    <text x="60" y="505" class="t b">zone2_android 45604–53796MiB｜zone2_data 53796–61988MiB｜spare 从 61988MiB 到 eMMC 末尾</text>
+    <text x="60" y="526" class="t s">* 1MiB 对齐；实际 GPT 偏移以 sgdisk/parted 结果为准；hvisor_boot 和 amp 的起始可按工具对齐调整。</text>
+  </g>
+
+  <g>
+    <rect x="40" y="562" width="1120" height="38" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="58" y="586" class="t b">system/data 分离：zone0/zone1 用 overlay；zone2 系统盘与 userdata 分离，重刷系统盘不丢 userdata。</text>
+  </g>
+</svg>

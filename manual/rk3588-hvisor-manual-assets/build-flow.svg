@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="各组件编译产物与依赖关系">
+  <defs>
+    <marker id="arrow5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .t { font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+      .title { font-size: 23px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #64748b; }
+      .h { font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .b { font-size: 10.5px; fill: #334155; }
+      .s { font-size: 9.5px; fill: #64748b; }
+      .c { font-size: 9.5px; font-family: "JetBrains Mono", Consolas, monospace; fill: #1e3a8a; }
+      .a { stroke: #64748b; stroke-width: 1.4; fill: none; marker-end: url(#arrow5); }
+    </style>
+  </defs>
+  <rect width="1200" height="660" fill="#f8fafc"/>
+  <text x="40" y="42" class="t title">各组件编译产物与依赖关系</text>
+  <text x="40" y="66" class="t sub">hvisor-tool 依赖内核头文件；hvisor.ko 必须与 zone0 内核匹配；boot.scr 和所有 zone 镜像最终进入 eMMC</text>
+
+  <rect x="40" y="94" width="240" height="62" rx="10" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="58" y="118" class="t h">Linux 6.1 SDK</text>
+  <text x="58" y="138" class="t b">kernel / U-Boot / rkbin / 打包工具</text>
+
+  <rect x="300" y="94" width="220" height="62" rx="10" fill="#f0fdfa" stroke="#99f6e4"/>
+  <text x="318" y="118" class="t h">Rust</text>
+  <text x="318" y="138" class="t b">aarch64-unknown-none</text>
+
+  <rect x="540" y="94" width="240" height="62" rx="10" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="558" y="118" class="t h">Android 13 SDK</text>
+  <text x="558" y="138" class="t b">super / boot / recovery / dtbo</text>
+
+  <rect x="800" y="94" width="240" height="62" rx="10" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="818" y="118" class="t h">ARM GNU 工具链</text>
+  <text x="818" y="138" class="t b">arm-none-eabi（AMP）</text>
+
+  <rect x="40" y="204" width="190" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="56" y="228" class="t h">hvisor</text>
+  <text x="56" y="248" class="t b">make all BID=...</text>
+  <text x="56" y="266" class="t c">hvisor.bin</text>
+  <text x="56" y="282" class="t s">limit 分支 16/128/7</text>
+
+  <rect x="248" y="204" width="190" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="264" y="228" class="t h">hvisor-tool</text>
+  <text x="264" y="248" class="t b">KDIR=...</text>
+  <text x="264" y="266" class="t c">tools/hvisor</text>
+  <text x="264" y="282" class="t c">driver/hvisor.ko</text>
+
+  <rect x="456" y="204" width="190" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="472" y="228" class="t h">U-Boot</text>
+  <text x="472" y="248" class="t b">rk3588_defconfig</text>
+  <text x="472" y="266" class="t c">uboot.img</text>
+  <text x="472" y="282" class="t s">CONFIG_AMP / BOOTDELAY=5</text>
+
+  <rect x="664" y="204" width="190" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="680" y="228" class="t h">kernel 6.1</text>
+  <text x="680" y="248" class="t b">rockchip_linux_defconfig</text>
+  <text x="680" y="266" class="t c">Image / dtbs / modules</text>
+  <text x="680" y="282" class="t s">SCMI / VIRTIO_MMIO</text>
+
+  <rect x="872" y="204" width="168" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="888" y="228" class="t h">rootfs</text>
+  <text x="888" y="248" class="t b">debootstrap + 预装</text>
+  <text x="888" y="266" class="t c">rootfs.ext4</text>
+  <text x="888" y="282" class="t s">ro + data overlay</text>
+
+  <rect x="40" y="326" width="190" height="80" rx="9" fill="#f0fdf4" stroke="#bbf7d0"/>
+  <text x="56" y="350" class="t h">AMP</text>
+  <text x="56" y="370" class="t b">RT-Thread + arm-none-eabi</text>
+  <text x="56" y="388" class="t c">amp.img</text>
+  <text x="56" y="402" class="t s">load 0x07b00000</text>
+
+  <rect x="248" y="326" width="190" height="80" rx="9" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="264" y="350" class="t h">Android images</text>
+  <text x="264" y="370" class="t b">8GiB 系统盘 / 8GiB data</text>
+  <text x="264" y="388" class="t c">zone2_android.img</text>
+  <text x="264" y="402" class="t c">zone2_data.img</text>
+
+  <rect x="456" y="326" width="190" height="80" rx="9" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="472" y="350" class="t h">boot.scr</text>
+  <text x="472" y="370" class="t b">boot.cmd + mkimage</text>
+  <text x="472" y="388" class="t c">boot.scr</text>
+  <text x="472" y="402" class="t s">0x500000 / 0x400000</text>
+
+  <rect x="664" y="326" width="190" height="80" rx="9" fill="#faf5ff" stroke="#d8b4fe"/>
+  <text x="680" y="350" class="t h">zone JSON + SCMI</text>
+  <text x="680" y="370" class="t b">virtio start / zone start</text>
+  <text x="680" y="388" class="t c">zones-ai-android.json</text>
+  <text x="680" y="402" class="t s">scmi / blk / console / net</text>
+
+  <rect x="872" y="326" width="168" height="80" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="888" y="350" class="t h">frontend</text>
+  <text x="888" y="370" class="t b">原生 HTML/CSS/JS</text>
+  <text x="888" y="388" class="t c">public/</text>
+  <text x="888" y="402" class="t s">无构建</text>
+
+  <rect x="40" y="456" width="430" height="72" rx="9" fill="#dbeafe" stroke="#93c5fd"/>
+  <text x="58" y="482" class="t h">hvisor_boot.ext4（512MiB）</text>
+  <text x="58" y="502" class="t b">hvisor.bin / boot.scr / board.dtb / zone0.dtb / Image / zone1 kernel+DTB</text>
+  <text x="58" y="518" class="t s">ext4；U-Boot 读取；更新前备份</text>
+
+  <rect x="490" y="456" width="250" height="72" rx="9" fill="#fef3c7" stroke="#fcd34d"/>
+  <text x="508" y="482" class="t h">update.img（最小）</text>
+  <text x="508" y="502" class="t b">bootloader + hvisor_boot + amp</text>
+  <text x="508" y="518" class="t s">&gt;4GiB 时改用分区直刷</text>
+
+  <rect x="760" y="456" width="280" height="72" rx="9" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="778" y="482" class="t h">分区直刷</text>
+  <text x="778" y="502" class="t b">rootfs / data / Android system / userdata</text>
+  <text x="778" y="518" class="t s">upgrade_tool / dd / by-partlabel</text>
+
+  <rect x="40" y="566" width="1000" height="54" rx="9" fill="#f0fdf4" stroke="#bbf7d0"/>
+  <text x="58" y="590" class="t h">烧录 → U-Boot（5s）→ boot.scr → bootm → zone0 → hvisor virtio start → zone1/zone2</text>
+  <text x="58" y="608" class="t s">编译顺序建议：SDK/工具链 → kernel → U-Boot → hvisor/hvisor-tool → rootfs → AMP → Android → boot.scr/JSON → 打包/直刷。</text>
+
+  <path class="a" d="M 135 156 L 135 204"/>
+  <path class="a" d="M 343 156 L 343 204"/>
+  <path class="a" d="M 551 156 L 551 204"/>
+  <path class="a" d="M 759 156 L 759 204"/>
+  <path class="a" d="M 956 156 L 956 204"/>
+  <path class="a" d="M 343 290 L 343 326"/>
+  <path class="a" d="M 551 290 L 551 326"/>
+  <path class="a" d="M 759 290 L 759 326"/>
+  <path class="a" d="M 956 290 L 956 326"/>
+</svg>

@@ -1,0 +1,2485 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RK3588 hvisor 多 zone 部署手册</title>
+<style>
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --line: #e5e7eb;
+  --line-strong: #d1d5db;
+  --text: #1f2937;
+  --muted: #6b7280;
+  --muted-2: #9ca3af;
+  --accent: #2563eb;
+  --accent-soft: #eff6ff;
+  --code: #f6f8fa;
+  --radius: 10px;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Source Han Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif;
+  font-size: 15px;
+  line-height: 1.75;
+  -webkit-font-smoothing: antialiased;
+}
+.shell { display: flex; min-height: 100vh; align-items: flex-start; }
+.sidebar {
+  width: 286px;
+  flex: 0 0 286px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  padding: 24px 18px 40px;
+  scrollbar-width: thin;
+}
+.brand { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.logo {
+  width: 34px; height: 34px; border-radius: 9px;
+  display: grid; place-items: center;
+  background: var(--accent); color: #fff;
+  font-size: 11px; font-weight: 800; letter-spacing: .04em;
+}
+.brand strong { display: block; font-size: 13px; line-height: 1.2; }
+.brand span { display: block; color: var(--muted-2); font-size: 10px; margin-top: 2px; }
+.side-version { color: var(--muted-2); font-size: 10px; margin: 10px 0 18px; }
+.toc { font-size: 12px; }
+.toc .toc { padding-left: 0; }
+.toc ul { list-style: none; margin: 0; padding-left: 0; }
+.toc ul ul { padding-left: 13px; margin: 2px 0 6px; }
+.toc li { margin: 1px 0; }
+.toc a {
+  display: block;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--muted);
+  text-decoration: none;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.toc a:hover { color: var(--accent); background: var(--accent-soft); }
+.toc .headerlink, article .headerlink { display: none; }
+.side-note {
+  margin-top: 24px;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted-2);
+  font-size: 10px;
+  line-height: 1.6;
+  background: #fbfcfe;
+}
+.content { flex: 1; min-width: 0; max-width: 1040px; margin: 0 auto; padding: 24px 46px 90px; }
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: -24px -46px 26px;
+  padding: 14px 46px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(246, 247, 249, .94);
+  backdrop-filter: blur(10px);
+}
+.topbar span { color: var(--muted); font-size: 11px; }
+.print-btn {
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 6px 12px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.print-btn:hover { border-color: #bfdbfe; background: var(--accent-soft); color: var(--accent); }
+article h1, article h2, article h3, article h4 { font-family: "Source Han Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+article h1 { font-size: 30px; line-height: 1.2; letter-spacing: -0.02em; margin: 6px 0 18px; }
+article h2 {
+  font-size: 22px;
+  line-height: 1.3;
+  margin: 42px 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 74px;
+}
+article h3 {
+  font-size: 16px;
+  margin: 28px 0 10px;
+  scroll-margin-top: 74px;
+}
+article h4 { font-size: 14px; margin: 20px 0 8px; }
+article p { margin: 10px 0; }
+article ul, article ol { padding-left: 22px; margin: 9px 0; }
+article li { margin: 4px 0; }
+article a { color: var(--accent); text-decoration: none; }
+article a:hover { text-decoration: underline; }
+article strong { font-weight: 700; }
+article hr { border: 0; border-top: 1px solid var(--line); margin: 34px 0; }
+article blockquote {
+  margin: 16px 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--accent-soft);
+  color: #374151;
+}
+article blockquote p { margin: 4px 0; }
+article code {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--code);
+  color: #be123c;
+  font-family: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: .88em;
+}
+article pre {
+  position: relative;
+  overflow-x: auto;
+  margin: 14px 0;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--code);
+  line-height: 1.55;
+}
+article pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #111827;
+  font-family: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-size: 12.5px;
+  white-space: pre;
+}
+.copy-btn {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 10px;
+  padding: 3px 7px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+article pre:hover .copy-btn { opacity: 1; }
+.copy-btn:hover { color: var(--accent); border-color: #bfdbfe; }
+article table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 14px 0 20px;
+  font-size: 12.5px;
+}
+article th, article td {
+  border: 1px solid var(--line);
+  padding: 7px 9px;
+  text-align: left;
+  vertical-align: top;
+}
+article th { background: #f3f6fa; font-weight: 700; }
+article tr:nth-child(even) td { background: #fbfcfe; }
+article table code { white-space: nowrap; }
+article figure.svg-figure { margin: 20px 0; }
+article figure.svg-figure svg { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 10px; box-sizing: border-box; }
+article figure.svg-figure figcaption { margin-top: 7px; text-align: center; color: var(--muted-2); font-size: 11px; }
+article img { max-width: 100%; height: auto; display: block; margin: 18px auto; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 10px; }
+.article-footer {
+  margin-top: 60px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted-2);
+  font-size: 10px;
+}
+@media (max-width: 1000px) {
+  .shell { display: block; }
+  .sidebar {
+    position: static;
+    width: auto;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 18px 18px 14px;
+  }
+  .toc { max-height: 300px; overflow: auto; }
+  .content { padding: 18px 20px 60px; }
+  .topbar { margin: -18px -20px 22px; padding: 12px 20px; }
+  article h1 { font-size: 26px; }
+  article h2 { font-size: 20px; }
+}
+@media print {
+  body { background: #fff; font-size: 11.5pt; }
+  .sidebar, .topbar, .copy-btn { display: none !important; }
+  .content { max-width: none; padding: 0; }
+  article h2 { page-break-after: avoid; }
+  article pre, article table, article blockquote { page-break-inside: avoid; }
+  article a { color: #111827; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">RK</div>
+      <div><strong>hvisor 多 zone</strong><span>RK3588 部署手册</span></div>
+    </div>
+    <div class="side-version">v0.1 草案 · 2026-11-21</div>
+    <nav class="toc"><div class="toc">
+<ul>
+<li><a href="#1">1. 概述</a><ul>
+<li><a href="#11">1.1 目标</a></li>
+<li><a href="#12">1.2 读者</a></li>
+<li><a href="#13">1.3 术语</a></li>
+</ul>
+</li>
+<li><a href="#2">2. 版本与硬件</a><ul>
+<li><a href="#21">2.1 硬件</a></li>
+<li><a href="#22">2.2 软件基线</a></li>
+</ul>
+</li>
+<li><a href="#3">3. 总体架构</a></li>
+<li><a href="#4">4. 分区方案</a><ul>
+<li><a href="#41">4.1 三个系统盘 + 三个数据盘</a></li>
+<li><a href="#42-host-gpt">4.2 Host GPT</a></li>
+<li><a href="#43-zone2_android-8gib-gpt">4.3 zone2_android 系统盘（8GiB，嵌套 GPT）</a></li>
+<li><a href="#44-zone2_data8gib">4.4 zone2_data（8GiB）</a></li>
+</ul>
+</li>
+<li><a href="#5">5. 启动链</a><ul>
+<li><a href="#51-u-boot">5.1 U-Boot</a></li>
+<li><a href="#52">5.2 地址</a></li>
+<li><a href="#53-amp">5.3 AMP</a></li>
+</ul>
+</li>
+<li><a href="#6">6. 编译与产物</a><ul>
+<li><a href="#61-hvisor">6.1 hvisor</a></li>
+<li><a href="#62-hvisor-tool">6.2 hvisor-tool</a></li>
+<li><a href="#63-amp">6.3 AMP</a></li>
+<li><a href="#64-minicpm4">6.4 MiniCPM4 模型</a></li>
+<li><a href="#65-rootfs">6.5 rootfs</a></li>
+<li><a href="#66-u-boot-bootscr">6.6 U-Boot 与 boot.scr</a></li>
+<li><a href="#67-linux-kernelzone0zone1">6.7 Linux kernel（zone0/zone1）</a></li>
+<li><a href="#68-android-guest-android-13">6.8 Android guest（当前基线 Android 13）</a></li>
+<li><a href="#69">6.9 前端</a></li>
+<li><a href="#610-updateimg">6.10 update.img 与分区镜像</a></li>
+</ul>
+</li>
+<li><a href="#7">7. 烧写与首次部署</a></li>
+<li><a href="#8-zone0-linux">8. zone0：根 Linux</a></li>
+<li><a href="#9-zone1ai-linux">9. zone1：AI Linux</a><ul>
+<li><a href="#91">9.1 推理服务</a></li>
+<li><a href="#92-virtio-scmi">9.2 VirtIO-SCMI 配置</a></li>
+</ul>
+</li>
+<li><a href="#10-zone2android-guest">10. zone2：Android guest</a><ul>
+<li><a href="#101">10.1 系统盘</a></li>
+<li><a href="#102-userdata">10.2 userdata</a></li>
+<li><a href="#103-android-14">10.3 Android 14</a></li>
+</ul>
+</li>
+<li><a href="#11-rt-thread-amp">11. RT-Thread AMP</a></li>
+<li><a href="#12-web-api">12. Web 与 API</a></li>
+<li><a href="#13_1">13. 升级、回滚与恢复</a><ul>
+<li><a href="#131-hvisor_boot">13.1 hvisor_boot</a></li>
+<li><a href="#132-rootfs">13.2 rootfs</a></li>
+<li><a href="#133-android">13.3 Android</a></li>
+<li><a href="#134-u-boot">13.4 U-Boot 恢复</a></li>
+</ul>
+</li>
+<li><a href="#14">14. 故障排查</a></li>
+<li><a href="#15">15. 已知限制与版本矩阵</a></li>
+<li><a href="#16">16. 附录</a><ul>
+<li><a href="#161">16.1 分区名</a></li>
+<li><a href="#162">16.2 关键路径</a></li>
+<li><a href="#163">16.3 部署检查清单</a></li>
+</ul>
+</li>
+<li><a href="#17">17. 端到端操作流程</a><ul>
+<li><a href="#171-sdk">17.1 准备主机、SDK 与工具链</a></li>
+<li><a href="#172-hvisor-hvisor-tool">17.2 编译 hvisor 与 hvisor-tool</a></li>
+<li><a href="#173-u-boot-bootscr">17.3 编译 U-Boot 与 boot.scr</a></li>
+<li><a href="#174-kerneldtb-rootfs">17.4 编译 kernel、DTB 与 rootfs</a></li>
+<li><a href="#175-amp">17.5 编译 AMP</a></li>
+<li><a href="#176-android-userdata">17.6 准备 Android 系统盘与 userdata 盘</a></li>
+<li><a href="#177-updateimg">17.7 生成 update.img 或分区镜像</a></li>
+<li><a href="#178">17.8 烧写</a></li>
+<li><a href="#179-bootscr-5">17.9 启动：boot.scr + 5 秒打断</a></li>
+<li><a href="#1710-root-linux-zone">17.10 root Linux 内启动两个 zone</a></li>
+<li><a href="#1711-zone">17.11 三个 zone 的网络配置</a></li>
+<li><a href="#1712">17.12 服务使用与验证</a></li>
+<li><a href="#1713">17.13 一页验收清单</a></li>
+</ul>
+</li>
+</ul>
+</div>
+</nav>
+    <div class="side-note">本手册为交付草案。Android 14 SDK、Android guest 真板启动、MiniCPM4 实测 tok/s 仍待补齐。</div>
+  </aside>
+  <main class="content">
+    <div class="topbar">
+      <span>RK3588 / hvisor / zone0 / zone1 / Android / AMP</span>
+      <button class="print-btn" onclick="window.print()">打印 / 导出 PDF</button>
+    </div>
+    <article><h1 id="rk3588-hvisor-zone">RK3588 hvisor 多 zone 部署手册<a class="headerlink" href="#rk3588-hvisor-zone" title="Permanent link">#</a></h1>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>版本</td>
+<td>0.1（草案）</td>
+</tr>
+<tr>
+<td>日期</td>
+<td>2026-11-21</td>
+</tr>
+<tr>
+<td>适用硬件</td>
+<td>sysoul_x3300 / RK3588，128GB eMMC</td>
+</tr>
+<tr>
+<td>状态</td>
+<td>方案、分区、前端、AMP 固件、MiniCPM4 转换已完成；hvisor/hvisor-tool 板级、Android guest、Android 14 SDK、真板集成待完成</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>本手册以“单 eMMC、无 TF 卡、hvisor 多 zone + RT-Thread AMP”为目标。所有 IP、串口、设备名均为示例，部署时替换为现场值；不要把密钥、密码、序列号写入手册。</p>
+</blockquote>
+<h2 id="1">1. 概述<a class="headerlink" href="#1" title="Permanent link">#</a></h2>
+<h3 id="11">1.1 目标<a class="headerlink" href="#11" title="Permanent link">#</a></h3>
+<p>在一块 RK3588 板卡上，用 hvisor 同时运行：</p>
+<ul>
+<li><strong>zone0</strong>：根 Linux，负责硬件、hvisor-tool、存储和网络；</li>
+<li><strong>zone1</strong>：AI Linux，运行 RKNN/RKLLM、MiniCPM4 和 Web 服务；</li>
+<li><strong>zone2</strong>：Android guest，独立系统盘 + userdata；</li>
+<li><strong>AMP</strong>：PMU Cortex-M0 上的 RT-Thread，串口输出。</li>
+</ul>
+<p>不使用 TF 卡，所有系统、数据、Android 镜像都在 eMMC。</p>
+<h3 id="12">1.2 读者<a class="headerlink" href="#12" title="Permanent link">#</a></h3>
+<p>面向负责板卡部署、系统集成和现场维护的工程师。默认读者熟悉 U-Boot、Linux、分区和串口。</p>
+<h3 id="13">1.3 术语<a class="headerlink" href="#13" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>术语</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>zone0</td>
+<td>hvisor 的根 Linux</td>
+</tr>
+<tr>
+<td>zone1</td>
+<td>Linux AI guest</td>
+</tr>
+<tr>
+<td>zone2</td>
+<td>Android guest</td>
+</tr>
+<tr>
+<td>AMP</td>
+<td>非对称多处理；本方案指 PMU MCU 上的 RT-Thread</td>
+</tr>
+<tr>
+<td>hvisor_boot</td>
+<td>存放 hvisor/DTB/kernel/boot.scr 的启动分区</td>
+</tr>
+<tr>
+<td>userdata</td>
+<td>Android 的 <code>/data</code>，独立于 Android 系统盘</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="2">2. 版本与硬件<a class="headerlink" href="#2" title="Permanent link">#</a></h2>
+<h3 id="21">2.1 硬件<a class="headerlink" href="#21" title="Permanent link">#</a></h3>
+<ul>
+<li>RK3588 / sysoul_x3300；</li>
+<li>128GB eMMC；</li>
+<li>调试串口：按板卡实际接线；</li>
+<li>AMP 串口：UART5 M0，GPIO4_D4/D5（SD CMD/CLK），默认 1,500,000 8N1。</li>
+</ul>
+<h3 id="22">2.2 软件基线<a class="headerlink" href="#22" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>组件</th>
+<th>版本/分支</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux host SDK</td>
+<td>Linux 6.1 SDK</td>
+</tr>
+<tr>
+<td>hvisor</td>
+<td><code>luanlai/raise-zone-and-vdev-limits</code>（MAX_ZONE 16 / MAX_DEVS 128 / magic 7）</td>
+</tr>
+<tr>
+<td>hvisor-tool</td>
+<td>与 hvisor 匹配的 monorepo 分支，ABI 必须一致</td>
+</tr>
+<tr>
+<td>U-Boot</td>
+<td>SDK 2017.09；<code>CONFIG_AMP</code>/<code>CONFIG_ROCKCHIP_AMP</code>；<code>CONFIG_BOOTDELAY=5</code></td>
+</tr>
+<tr>
+<td>zone0/zone1</td>
+<td>Debian 12，rootfs ro + full-root overlay</td>
+</tr>
+<tr>
+<td>Android</td>
+<td>当前基线 Android 13/5.10；Android 14/6.1 TBD</td>
+</tr>
+<tr>
+<td>AMP</td>
+<td>RT-Thread <code>rk3588-mcu</code>；<code>amp.img</code> 109,056 B</td>
+</tr>
+<tr>
+<td>AI</td>
+<td>MiniCPM4-0.5B W8A8；RKLLM 1.3.0；rknpu 0.9.8</td>
+</tr>
+<tr>
+<td>Web</td>
+<td>Python 3.11 + Flask + gunicorn；静态前端，无 Node 运行时</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>当前 hvisor/hvisor-tool 工作区有测试分支和未提交补丁，不要直接作为发布基线；发布前用独立 worktree + limit 分支重新构建。</p>
+</blockquote>
+<hr />
+<h2 id="3">3. 总体架构<a class="headerlink" href="#3" title="Permanent link">#</a></h2>
+<pre><code class="language-text">U-Boot (eMMC)
+  └─ hvisor.bin + board DTB
+       ├─ zone0: Debian 12 root Linux
+       │    └─ hvisor-tool / hvisor.ko
+       ├─ zone1: Debian 12 + RKNN/RKLLM
+       │    ├─ MiniCPM4-0.5B (zone1_data/models)
+       │    ├─ Python Flask + gunicorn (/api/chat, /api/status, /api/metrics)
+       │    └─ 静态前端 public/ + OpenAI 兼容 SSE
+       ├─ zone2: Android
+       │    ├─ vda: 8GiB 系统 raw（嵌套 GPT）
+       │    └─ vdb: 8GiB userdata（zone2_data GPT）
+       └─ AMP: PMU M0 RT-Thread
+            └─ amp 分区 + UART5
+</code></pre>
+<ul>
+<li>hvisor-tool 负责向 zone1/zone2 暴露 virtio-blk/console/net/SCMI；</li>
+<li>zone0 是唯一直接管理 eMMC 和 hvisor-tool 的 zone；</li>
+<li>Android 系统盘和 userdata 盘作为两个 virtio-blk 暴露。</li>
+</ul>
+<figure class="svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" role="img" aria-label="RK3588 hvisor 多 zone 总体架构">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .t { font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+      .title { font-size: 24px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #64748b; }
+      .h { font-size: 15px; font-weight: 700; fill: #0f172a; }
+      .b { font-size: 12px; fill: #334155; }
+      .s { font-size: 11px; fill: #64748b; }
+      .arrow { stroke: #64748b; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+      .box { fill: #ffffff; stroke: #d5dbe3; stroke-width: 1.3; rx: 12; }
+    </style>
+  </defs>
+  <rect width="1200" height="760" fill="#f8fafc"/>
+  <text x="40" y="42" class="t title">RK3588 hvisor 多 zone 总体架构</text>
+  <text x="40" y="66" class="t sub">单 eMMC · 无 TF 卡 · zone0 Linux + zone1 AI + zone2 Android + PMU M0 RT-Thread</text>
+
+  <rect x="40" y="92" width="1120" height="58" rx="12" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="62" y="116" class="t h">U-Boot（eMMC）</text>
+  <text x="62" y="136" class="t b">boot.scr · CONFIG_BOOTDELAY=5 · CONFIG_AMP / CONFIG_ROCKCHIP_AMP · FIT 签名可选</text>
+  <text x="1010" y="126" class="t s">loader / security / uboot / trust / misc</text>
+
+  <path class="arrow" d="M 600 150 L 600 186"/>
+  <rect x="40" y="190" width="1120" height="64" rx="12" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="62" y="216" class="t h">hvisor.bin + board DTB</text>
+  <text x="62" y="238" class="t b">limit 分支：MAX_ZONE_NUM 16 · MAX_DEVS 128 · CONFIG_MAGIC_VERSION 7</text>
+  <text x="1010" y="226" class="t s">0x500000 / 0x400000</text>
+
+  <path class="arrow" d="M 195 254 L 195 292"/>
+  <path class="arrow" d="M 455 254 L 455 292"/>
+  <path class="arrow" d="M 715 254 L 715 292"/>
+  <path class="arrow" d="M 975 254 L 975 292"/>
+
+  <rect x="40" y="298" width="270" height="330" rx="14" fill="#ffffff" stroke="#93c5fd"/>
+  <rect x="40" y="298" width="270" height="42" rx="14" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="60" y="325" class="t h">zone0 · root Linux</text>
+  <text x="60" y="365" class="t b">Debian 12 · rootfs ro</text>
+  <text x="60" y="388" class="t b">full-root overlay</text>
+  <text x="60" y="411" class="t b">hvisor-tool / hvisor.ko</text>
+  <text x="60" y="434" class="t b">eMMC GPT · 网络</text>
+  <text x="60" y="457" class="t b">hvisor_boot 512MiB</text>
+  <text x="60" y="492" class="t s">CPU 0–1</text>
+  <text x="60" y="514" class="t s">system 8GiB + data 8GiB</text>
+  <rect x="58" y="540" width="234" height="62" rx="9" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="70" y="562" class="t s">存储/启动管理</text>
+  <text x="70" y="581" class="t s">zone1/zone2 服务入口</text>
+
+  <rect x="330" y="298" width="270" height="330" rx="14" fill="#ffffff" stroke="#99f6e4"/>
+  <rect x="330" y="298" width="270" height="42" rx="14" fill="#f0fdfa" stroke="#99f6e4"/>
+  <text x="350" y="325" class="t h">zone1 · AI Linux</text>
+  <text x="350" y="365" class="t b">Debian 12 · rootfs ro</text>
+  <text x="350" y="388" class="t b">RKNN / RKLLM 1.3.0</text>
+  <text x="350" y="411" class="t b">MiniCPM4-0.5B（577MiB）</text>
+  <text x="350" y="434" class="t b">Flask + gunicorn :8080</text>
+  <text x="350" y="457" class="t b">静态 public/ + SSE</text>
+  <text x="350" y="492" class="t s">CPU 4–7 · RAM ≈8GiB</text>
+  <text x="350" y="514" class="t s">system 12GiB + data 16GiB</text>
+  <rect x="348" y="540" width="234" height="62" rx="9" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="360" y="562" class="t s">/api/chat · /api/status</text>
+  <text x="360" y="581" class="t s">/api/metrics · 无历史</text>
+
+  <rect x="620" y="298" width="270" height="330" rx="14" fill="#ffffff" stroke="#fdba74"/>
+  <rect x="620" y="298" width="270" height="42" rx="14" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="640" y="325" class="t h">zone2 · Android guest</text>
+  <text x="640" y="365" class="t b">vda: 8GiB 系统 raw</text>
+  <text x="640" y="388" class="t b">嵌套 GPT · 无 userdata</text>
+  <text x="640" y="411" class="t b">vdb: 8GiB zone2_data</text>
+  <text x="640" y="434" class="t b">GPT · userdata</text>
+  <text x="640" y="457" class="t b">fstab /dev/block/vdb1</text>
+  <text x="640" y="492" class="t s">CPU 2–3</text>
+  <text x="640" y="514" class="t s">non-A/B · super 3112MiB</text>
+  <rect x="638" y="540" width="234" height="62" rx="9" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="650" y="562" class="t s">SELinux userdata_block_device</text>
+  <text x="650" y="581" class="t s">metadata 留系统盘</text>
+
+  <rect x="910" y="298" width="250" height="330" rx="14" fill="#ffffff" stroke="#86efac"/>
+  <rect x="910" y="298" width="250" height="42" rx="14" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="930" y="325" class="t h">AMP · PMU Cortex-M0</text>
+  <text x="930" y="365" class="t b">RT-Thread</text>
+  <text x="930" y="388" class="t b">amp 分区 16MiB</text>
+  <text x="930" y="411" class="t b">UART5 M0 1.5M</text>
+  <text x="930" y="434" class="t b">GPIO4_D4/D5</text>
+  <text x="930" y="457" class="t b">无需 rpmsg</text>
+  <text x="930" y="492" class="t s">load 0x07b00000</text>
+  <text x="930" y="514" class="t s">rpmsg 预留 0x07c00000</text>
+  <rect x="928" y="540" width="214" height="62" rx="9" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="940" y="562" class="t s">U-Boot fit_standalone_release</text>
+  <text x="940" y="581" class="t s">串口输出验证</text>
+
+  <rect x="40" y="656" width="1120" height="62" rx="12" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="62" y="680" class="t h">hvisor-tool · virtio 总线</text>
+  <text x="62" y="701" class="t b">virtio-blk（zone1 rootfs/data；zone2 system/userdata） · virtio-console · virtio-net · SCMI</text>
+  <text x="1015" y="690" class="t s">CPU 4–7 / 2–3</text>
+
+  <path class="arrow" d="M 175 628 C 175 646, 450 646, 450 656"/>
+  <path class="arrow" d="M 455 628 C 455 646, 720 646, 720 656"/>
+  <text x="490" y="734" class="t s">数据路径：zone0 hvisor-tool 管理块设备；zone1/zone2 通过 virtio 访问；AMP 独立运行</text>
+</svg>
+<figcaption>图 3-1 总体架构：U-Boot、hvisor、zone0/zone1/zone2 与 AMP</figcaption></figure>
+<p><strong>图 3-1 总体架构</strong>：zone0 负责硬件与 hvisor-tool；zone1 负责 RKNN/RKLLM 和 Web；zone2 是 Android；AMP 是 PMU M0 上的 RT-Thread。</p>
+<table>
+<thead>
+<tr>
+<th>zone</th>
+<th>CPU</th>
+<th>RAM</th>
+<th>系统盘</th>
+<th>数据盘</th>
+<th>角色</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>zone0</td>
+<td>0–1</td>
+<td>按 hvisor/板卡配置</td>
+<td>8GiB rootfs</td>
+<td>8GiB data</td>
+<td>root Linux、hvisor-tool、eMMC</td>
+</tr>
+<tr>
+<td>zone1</td>
+<td>4–7</td>
+<td>约 8GiB</td>
+<td>12GiB rootfs</td>
+<td>16GiB data</td>
+<td>AI Linux、RKNN/RKLLM、Web</td>
+</tr>
+<tr>
+<td>zone2</td>
+<td>2–3</td>
+<td>按 hvisor/板卡配置</td>
+<td>8GiB Android 系统 raw</td>
+<td>8GiB userdata</td>
+<td>Android guest</td>
+</tr>
+<tr>
+<td>AMP</td>
+<td>PMU M0</td>
+<td>TCM/DDR</td>
+<td>16MiB amp</td>
+<td>—</td>
+<td>RT-Thread、UART5</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>RAM 的最终值以 hvisor zone 配置和板卡实际内存为准；上表 CPU 分配是当前方案，现场可按负载调整。</p>
+</blockquote>
+<hr />
+<h2 id="4">4. 分区方案<a class="headerlink" href="#4" title="Permanent link">#</a></h2>
+<h3 id="41">4.1 三个系统盘 + 三个数据盘<a class="headerlink" href="#41" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>zone</th>
+<th style="text-align: right;">系统盘</th>
+<th style="text-align: right;">数据盘</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>zone0 Linux</td>
+<td style="text-align: right;">zone0_rootfs 8GiB</td>
+<td style="text-align: right;">zone0_data 8GiB</td>
+</tr>
+<tr>
+<td>zone1 Linux</td>
+<td style="text-align: right;">zone1_rootfs 12GiB</td>
+<td style="text-align: right;">zone1_data 16GiB</td>
+</tr>
+<tr>
+<td>zone2 Android</td>
+<td style="text-align: right;">zone2_android 8GiB（嵌套 GPT，无 userdata）</td>
+<td style="text-align: right;">zone2_data 8GiB（GPT userdata）</td>
+</tr>
+<tr>
+<td>公共</td>
+<td style="text-align: right;">hvisor_boot 512MiB + amp 16MiB + bootloader 20MiB</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr>
+<td>spare</td>
+<td style="text-align: right;">58.7GiB 不分配</td>
+<td style="text-align: right;">—</td>
+</tr>
+</tbody>
+</table>
+<p>合计约 <strong>60.53GiB</strong>；128GB eMMC 可用约 119.24GiB。</p>
+<h3 id="42-host-gpt">4.2 Host GPT<a class="headerlink" href="#42-host-gpt" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>分区</th>
+<th style="text-align: right;">起始 (MiB)</th>
+<th style="text-align: right;">结束 (MiB)</th>
+<th style="text-align: right;">大小</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>loader 裸区</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4 MiB</td>
+<td>Rockchip loader</td>
+</tr>
+<tr>
+<td>1</td>
+<td>security</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">4 MiB</td>
+<td>安全启动/密钥，可选</td>
+</tr>
+<tr>
+<td>2</td>
+<td>uboot</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">4 MiB</td>
+<td>U-Boot（<code>CONFIG_AMP</code>/<code>CONFIG_ROCKCHIP_AMP</code>）</td>
+</tr>
+<tr>
+<td>3</td>
+<td>trust</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">4 MiB</td>
+<td>ATF/OP-TEE、SMC/PSCI</td>
+</tr>
+<tr>
+<td>4</td>
+<td>misc</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">4 MiB</td>
+<td>host BCB/reboot reason</td>
+</tr>
+<tr>
+<td>5</td>
+<td>hvisor_boot</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">532</td>
+<td style="text-align: right;">512 MiB</td>
+<td>ext4；hvisor.bin、DTB、Image、zone1 kernel/DTB、boot.scr</td>
+</tr>
+<tr>
+<td>6</td>
+<td>amp</td>
+<td style="text-align: right;">532</td>
+<td style="text-align: right;">548</td>
+<td style="text-align: right;">16 MiB</td>
+<td><code>amp.img</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>zone0_rootfs</td>
+<td style="text-align: right;">548</td>
+<td style="text-align: right;">8,740</td>
+<td style="text-align: right;">8 GiB</td>
+<td>Debian 12，ro</td>
+</tr>
+<tr>
+<td>8</td>
+<td>zone0_data</td>
+<td style="text-align: right;">8,740</td>
+<td style="text-align: right;">16,932</td>
+<td style="text-align: right;">8 GiB</td>
+<td>ext4；full-root overlay upper/work</td>
+</tr>
+<tr>
+<td>9</td>
+<td>zone1_rootfs</td>
+<td style="text-align: right;">16,932</td>
+<td style="text-align: right;">29,220</td>
+<td style="text-align: right;">12 GiB</td>
+<td>Debian 12，ro</td>
+</tr>
+<tr>
+<td>10</td>
+<td>zone1_data</td>
+<td style="text-align: right;">29,220</td>
+<td style="text-align: right;">45,604</td>
+<td style="text-align: right;">16 GiB</td>
+<td>ext4；overlay、模型、日志</td>
+</tr>
+<tr>
+<td>11</td>
+<td>zone2_android</td>
+<td style="text-align: right;">45,604</td>
+<td style="text-align: right;">53,796</td>
+<td style="text-align: right;">8 GiB</td>
+<td>Android 系统 raw；嵌套 GPT；无 userdata</td>
+</tr>
+<tr>
+<td>12</td>
+<td>zone2_data</td>
+<td style="text-align: right;">53,796</td>
+<td style="text-align: right;">61,988</td>
+<td style="text-align: right;">8 GiB</td>
+<td>GPT，一个 userdata 分区</td>
+</tr>
+<tr>
+<td>13</td>
+<td>spare</td>
+<td style="text-align: right;">61,988</td>
+<td style="text-align: right;">~122,102</td>
+<td style="text-align: right;">58.7 GiB</td>
+<td>eMMC over-provisioning/OTA/扩容</td>
+</tr>
+</tbody>
+</table>
+<figure class="svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" role="img" aria-label="Host eMMC GPT 分区布局">
+  <defs>
+    <style>
+      .t { font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+      .title { font-size: 23px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #64748b; }
+      .h { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .b { font-size: 11px; fill: #334155; }
+      .s { font-size: 10px; fill: #64748b; }
+      .l { font-size: 11px; fill: #ffffff; font-weight: 700; }
+    </style>
+  </defs>
+  <rect width="1200" height="620" fill="#f8fafc"/>
+  <text x="40" y="42" class="t title">Host eMMC GPT 分区布局</text>
+  <text x="40" y="66" class="t sub">总计约 60.53GiB 已用 + 58.7GiB spare；图中宽度不代表真实比例</text>
+
+  <text x="40" y="104" class="t h">1) bootloader + hvisor_boot + amp（共 548MiB）</text>
+  <g>
+    <rect x="40" y="118" width="80" height="54" rx="5" fill="#475569"/>
+    <text x="52" y="147" class="t l">loader</text>
+    <text x="52" y="161" class="t s" fill="#f8fafc">4M</text>
+    <rect x="124" y="118" width="80" height="54" rx="5" fill="#64748b"/>
+    <text x="136" y="147" class="t l" fill="#ffffff">security</text>
+    <text x="136" y="161" class="t s" fill="#e2e8f0">4M</text>
+    <rect x="208" y="118" width="80" height="54" rx="5" fill="#64748b"/>
+    <text x="220" y="147" class="t l" fill="#ffffff">uboot</text>
+    <text x="220" y="161" class="t s" fill="#e2e8f0">4M</text>
+    <rect x="292" y="118" width="80" height="54" rx="5" fill="#64748b"/>
+    <text x="304" y="147" class="t l" fill="#ffffff">trust</text>
+    <text x="304" y="161" class="t s" fill="#e2e8f0">4M</text>
+    <rect x="376" y="118" width="80" height="54" rx="5" fill="#64748b"/>
+    <text x="388" y="147" class="t l" fill="#ffffff">misc</text>
+    <text x="388" y="161" class="t s" fill="#e2e8f0">4M</text>
+    <rect x="460" y="118" width="560" height="54" rx="5" fill="#2563eb"/>
+    <text x="480" y="147" class="t l">hvisor_boot（ext4）</text>
+    <text x="480" y="161" class="t s" fill="#dbeafe">512MiB：hvisor.bin / DTB / Image / zone1 kernel / boot.scr</text>
+    <rect x="1024" y="118" width="136" height="54" rx="5" fill="#15803d"/>
+    <text x="1040" y="147" class="t l">amp</text>
+    <text x="1040" y="161" class="t s" fill="#dcfce7">16MiB</text>
+  </g>
+
+  <text x="40" y="224" class="t h">2) 三个系统盘 + 三个数据盘 + spare</text>
+  <g>
+    <rect x="40" y="240" width="86" height="74" rx="6" fill="#2563eb"/>
+    <text x="52" y="266" class="t l">&lt; 8GiB</text>
+    <text x="52" y="283" class="t b" fill="#ffffff">zone0</text>
+    <text x="52" y="299" class="t b" fill="#ffffff">rootfs</text>
+    <rect x="130" y="240" width="86" height="74" rx="6" fill="#3b82f6"/>
+    <text x="142" y="266" class="t l" fill="#ffffff">8GiB</text>
+    <text x="142" y="283" class="t b" fill="#ffffff">zone0</text>
+    <text x="142" y="299" class="t b" fill="#ffffff">data</text>
+    <rect x="220" y="240" width="118" height="74" rx="6" fill="#0f766e"/>
+    <text x="232" y="266" class="t l">&lt; 12GiB</text>
+    <text x="232" y="283" class="t b" fill="#ffffff">zone1</text>
+    <text x="232" y="299" class="t b" fill="#ffffff">rootfs</text>
+    <rect x="342" y="240" width="146" height="74" rx="6" fill="#14b8a6"/>
+    <text x="354" y="266" class="t l" fill="#ffffff">16GiB</text>
+    <text x="354" y="283" class="t b" fill="#ffffff">zone1</text>
+    <text x="354" y="299" class="t b" fill="#ffffff">data</text>
+    <rect x="492" y="240" width="86" height="74" rx="6" fill="#ea580c"/>
+    <text x="504" y="266" class="t l" fill="#ffffff">8GiB</text>
+    <text x="504" y="283" class="t b" fill="#ffffff">zone2</text>
+    <text x="504" y="299" class="t b" fill="#ffffff">system</text>
+    <rect x="582" y="240" width="86" height="74" rx="6" fill="#f97316"/>
+    <text x="594" y="266" class="t l" fill="#ffffff">8GiB</text>
+    <text x="594" y="283" class="t b" fill="#ffffff">zone2</text>
+    <text x="594" y="299" class="t b" fill="#ffffff">userdata</text>
+    <rect x="672" y="240" width="488" height="74" rx="6" fill="#e5e7eb" stroke="#cbd5e1"/>
+    <text x="700" y="270" class="t h" fill="#475569">spare 58.7GiB</text>
+    <text x="700" y="289" class="t s">eMMC over-provisioning / OTA / Android 扩容</text>
+  </g>
+
+  <g>
+    <rect x="40" y="348" width="14" height="14" fill="#2563eb"/><text x="60" y="360" class="t s">Linux 系统盘</text>
+    <rect x="170" y="348" width="14" height="14" fill="#3b82f6"/><text x="190" y="360" class="t s">Linux 数据盘</text>
+    <rect x="300" y="348" width="14" height="14" fill="#ea580c"/><text x="320" y="360" class="t s">Android 系统盘</text>
+    <rect x="450" y="348" width="14" height="14" fill="#f97316"/><text x="470" y="360" class="t s">Android userdata</text>
+  </g>
+
+  <g>
+    <rect x="40" y="392" width="1120" height="150" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="60" y="418" class="t h">关键数据</text>
+    <text x="60" y="442" class="t b">loader 0–4MiB｜security 4–8｜uboot 8–12｜trust 12–16｜misc 16–20</text>
+    <text x="60" y="463" class="t b">hvisor_boot 20–532MiB｜amp 532–548MiB｜zone0_rootfs 548–8740MiB</text>
+    <text x="60" y="484" class="t b">zone0_data 8740–16932MiB｜zone1_rootfs 16932–29220MiB｜zone1_data 29220–45604MiB</text>
+    <text x="60" y="505" class="t b">zone2_android 45604–53796MiB｜zone2_data 53796–61988MiB｜spare 从 61988MiB 到 eMMC 末尾</text>
+    <text x="60" y="526" class="t s">* 1MiB 对齐；实际 GPT 偏移以 sgdisk/parted 结果为准；hvisor_boot 和 amp 的起始可按工具对齐调整。</text>
+  </g>
+
+  <g>
+    <rect x="40" y="562" width="1120" height="38" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text x="58" y="586" class="t b">system/data 分离：zone0/zone1 用 overlay；zone2 系统盘与 userdata 分离，重刷系统盘不丢 userdata。</text>
+  </g>
+</svg>
+<figcaption>图 4-1 Host eMMC GPT：启动分区、三个系统盘、三个数据盘与 spare</figcaption></figure>
+<ul>
+<li>GPT 1MiB 对齐；分区名使用 <code>by-partlabel</code>；实际偏移以 <code>sgdisk</code>/<code>parted</code> 结果为准。</li>
+<li><code>hvisor_boot</code> 使用 ext4，不长期 rw 挂载；更新前手动备份。</li>
+<li>Android 的 <code>security/uboot/trust</code> 属于 host bootloader，不放进 zone2 系统盘。</li>
+</ul>
+<h3 id="43-zone2_android-8gib-gpt">4.3 zone2_android 系统盘（8GiB，嵌套 GPT）<a class="headerlink" href="#43-zone2_android-8gib-gpt" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>分区</th>
+<th style="text-align: right;">起始 (MiB)</th>
+<th style="text-align: right;">结束 (MiB)</th>
+<th style="text-align: right;">大小</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>reserved（host bootloader 不放入 guest）</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">16 MiB</td>
+</tr>
+<tr>
+<td>misc</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">4 MiB</td>
+</tr>
+<tr>
+<td>dtbo</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">4 MiB</td>
+</tr>
+<tr>
+<td>vbmeta</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">1 MiB</td>
+</tr>
+<tr>
+<td>boot</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">65</td>
+<td style="text-align: right;">40 MiB</td>
+</tr>
+<tr>
+<td>recovery</td>
+<td style="text-align: right;">65</td>
+<td style="text-align: right;">161</td>
+<td style="text-align: right;">96 MiB</td>
+</tr>
+<tr>
+<td>backup</td>
+<td style="text-align: right;">161</td>
+<td style="text-align: right;">545</td>
+<td style="text-align: right;">384 MiB</td>
+</tr>
+<tr>
+<td>cache</td>
+<td style="text-align: right;">545</td>
+<td style="text-align: right;">929</td>
+<td style="text-align: right;">384 MiB</td>
+</tr>
+<tr>
+<td>metadata</td>
+<td style="text-align: right;">929</td>
+<td style="text-align: right;">945</td>
+<td style="text-align: right;">16 MiB</td>
+</tr>
+<tr>
+<td>frp</td>
+<td style="text-align: right;">945</td>
+<td style="text-align: right;">945.5</td>
+<td style="text-align: right;">0.5 MiB</td>
+</tr>
+<tr>
+<td>baseparameter</td>
+<td style="text-align: right;">945.5</td>
+<td style="text-align: right;">946.5</td>
+<td style="text-align: right;">1 MiB</td>
+</tr>
+<tr>
+<td>super</td>
+<td style="text-align: right;">946.5</td>
+<td style="text-align: right;">4058.5</td>
+<td style="text-align: right;">3112 MiB（3.04 GiB）</td>
+</tr>
+<tr>
+<td>free</td>
+<td style="text-align: right;">4058.5</td>
+<td style="text-align: right;">8192</td>
+<td style="text-align: right;">约 4.04 GiB</td>
+</tr>
+</tbody>
+</table>
+<figure class="svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700" role="img" aria-label="Android 系统盘与 userdata 盘布局">
+  <defs>
+    <marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .t { font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+      .title { font-size: 23px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #64748b; }
+      .h { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .b { font-size: 11px; fill: #334155; }
+      .s { font-size: 10px; fill: #64748b; }
+      .l { font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .a { stroke: #64748b; stroke-width: 1.5; fill: none; marker-end: url(#arrow2); }
+    </style>
+  </defs>
+  <rect width="1200" height="700" fill="#f8fafc"/>
+  <text x="40" y="42" class="t title">Android：8GiB 系统盘 + 8GiB userdata 盘</text>
+  <text x="40" y="66" class="t sub">vda = zone2_android（嵌套 GPT，无 userdata）；vdb = zone2_data（GPT userdata）；宽度不代表真实比例</text>
+
+  <text x="40" y="104" class="t h">vda · zone2_android（8GiB，嵌套 GPT）</text>
+  <g>
+    <rect x="40" y="118" width="130" height="86" rx="6" fill="#475569"/>
+    <text x="52" y="146" class="t l">reserved</text>
+    <text x="52" y="163" class="t s" fill="#f8fafc">16MiB</text>
+    <text x="52" y="179" class="t s" fill="#f8fafc">host bootloader 不放入 guest</text>
+    <rect x="174" y="118" width="425" height="86" rx="6" fill="#7c3aed"/>
+    <text x="190" y="146" class="t l">super</text>
+    <text x="190" y="163" class="t s" fill="#ede9fe">3112MiB（3.04GiB）</text>
+    <text x="190" y="179" class="t s" fill="#ede9fe">system / vendor / product / system_ext / odm</text>
+    <rect x="603" y="118" width="557" height="86" rx="6" fill="#e5e7eb" stroke="#cbd5e1"/>
+    <text x="626" y="146" class="t h" fill="#475569">free ≈4.04GiB</text>
+    <text x="626" y="165" class="t s">可留作 super 增长、future vendor_boot/init_boot</text>
+    <text x="626" y="183" class="t s">不含 userdata</text>
+  </g>
+
+  <g>
+    <rect x="40" y="224" width="1120" height="104" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="58" y="248" class="t h">系统盘较小分区（按 SDK 顺序；实际偏移可由分区工具生成）</text>
+    <text x="58" y="272" class="t b">misc 4MiB｜dtbo 4MiB｜vbmeta 1MiB｜boot 40MiB｜recovery 96MiB</text>
+    <text x="58" y="293" class="t b">backup 384MiB｜cache 384MiB｜metadata 16MiB｜frp 0.5MiB｜baseparameter 1MiB</text>
+    <text x="58" y="314" class="t s">metadata 保留在系统盘，供 FBE 密钥目录 /metadata/vold/metadata_encryption 使用。</text>
+  </g>
+
+  <path class="a" d="M 600 338 L 600 402"/>
+  <text x="616" y="374" class="t s">/metadata 在 vda；userdata 在 vdb</text>
+
+  <text x="40" y="430" class="t h">vdb · zone2_data（8GiB，GPT）</text>
+  <g>
+    <rect x="40" y="444" width="1120" height="92" rx="8" fill="#fed7aa" stroke="#fdba74"/>
+    <text x="62" y="474" class="t h" fill="#7c2d12">userdata · 8GiB</text>
+    <text x="62" y="496" class="t b" fill="#7c2d12">Android /data · f2fs；首次启动由 fs_mgr/vold 格式化；FBE 加密</text>
+    <text x="62" y="516" class="t s" fill="#7c2d12">fstab: /dev/block/vdb1 /data ... wait,check,fileencryption,...,keydirectory=/metadata/vold/metadata_encryption,quota,formattable,checkpoint=fs</text>
+  </g>
+
+  <g>
+    <rect x="40" y="566" width="540" height="92" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="58" y="590" class="t h">hvisor-tool zone2</text>
+    <text x="58" y="613" class="t b">blk 1：zone2_android → vda</text>
+    <text x="58" y="634" class="t b">blk 2：zone2_data → vdb</text>
+    <rect x="600" y="566" width="560" height="92" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="618" y="590" class="t h">Android 集成约束</text>
+    <text x="618" y="613" class="t b">SELinux：/dev/block/vdb1 → userdata_block_device</text>
+    <text x="618" y="634" class="t b">recovery fstab 同步；首启/FBE/OTA 需实测</text>
+  </g>
+  <text x="40" y="684" class="t s">注意：fs_mgr 本身可接受整块裸设备；工程上仍建议使用第二块 GPT 的 userdata 分区，避免 by-name/SELinux/vold 边界问题。</text>
+</svg>
+<figcaption>图 4-2 Android 系统盘与独立 userdata 盘</figcaption></figure>
+<ul>
+<li>不含 userdata；userdata 在 <code>zone2_data</code> 的 vdb。</li>
+<li><code>/metadata</code> 留系统盘，FBE 密钥目录为 <code>/metadata/vold/metadata_encryption</code>。</li>
+<li><code>super</code> 实际镜像约 1.7GB（sparse）；系统盘 8GiB 中约 4.04GiB 未分配，可留给 super 增长或未来 vendor_boot/init_boot。</li>
+<li>固定分区 + reserved 约 3.96GiB；不含 host security/uboot/trust。</li>
+</ul>
+<h3 id="44-zone2_data8gib">4.4 zone2_data（8GiB）<a class="headerlink" href="#44-zone2_data8gib" title="Permanent link">#</a></h3>
+<ul>
+<li>GPT，一个 <code>userdata</code> 分区；</li>
+<li>Android fstab 使用 <code>/dev/block/vdb1</code>；</li>
+<li>recovery fstab 同步；</li>
+<li>SELinux <code>file_contexts</code> 增加：
+  <code>text
+  /dev/block/vdb1 u:object_r:userdata_block_device:s0</code></li>
+<li>hvisor-tool zone2 配两个 virtio-blk：vda 系统盘、vdb userdata。</li>
+</ul>
+<blockquote>
+<p><code>fs_mgr</code> 可以接受整块裸设备，但工程上使用第二块 GPT 的 userdata 分区，避免 by-name、SELinux、vold/checkpoint 的边界问题。</p>
+</blockquote>
+<hr />
+<h2 id="5">5. 启动链<a class="headerlink" href="#5" title="Permanent link">#</a></h2>
+<h3 id="51-u-boot">5.1 U-Boot<a class="headerlink" href="#51-u-boot" title="Permanent link">#</a></h3>
+<ul>
+<li>从 eMMC 启动；</li>
+<li><code>hvisor_boot</code> 上放 <code>boot.scr</code>；</li>
+<li>编译期 <code>bootcmd</code> 加载 <code>boot.scr</code>，<code>CONFIG_BOOTDELAY=5</code>；</li>
+<li>5 秒内按键进入 U-Boot prompt，否则执行启动脚本；</li>
+<li>旧的保存环境会覆盖 <code>CONFIG_BOOTCOMMAND</code>/<code>CONFIG_BOOTDELAY</code>，首次需 <code>env default -a; saveenv</code> 或擦环境。</li>
+</ul>
+<h3 id="52">5.2 地址<a class="headerlink" href="#52" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th style="text-align: right;">地址</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>board DTB</td>
+<td style="text-align: right;"><code>0x00400000</code></td>
+</tr>
+<tr>
+<td>hvisor.bin</td>
+<td style="text-align: right;"><code>0x00500000</code></td>
+</tr>
+<tr>
+<td>zone0 DTB</td>
+<td style="text-align: right;"><code>0x20000000</code></td>
+</tr>
+<tr>
+<td>zone0 kernel</td>
+<td style="text-align: right;"><code>0x20400000</code></td>
+</tr>
+<tr>
+<td>AMP 固件</td>
+<td style="text-align: right;"><code>0x07b00000</code></td>
+</tr>
+<tr>
+<td>AMP RPmsg 预留</td>
+<td style="text-align: right;"><code>0x07c00000–0x08100000</code></td>
+</tr>
+</tbody>
+</table>
+<figure class="svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="U-Boot 到 hvisor 的启动链与内存地址">
+  <defs>
+    <marker id="arrow3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .t { font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+      .title { font-size: 23px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #64748b; }
+      .h { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .b { font-size: 11px; fill: #334155; }
+      .s { font-size: 10px; fill: #64748b; }
+      .c { font-size: 10px; font-family: "JetBrains Mono", Consolas, monospace; fill: #1e3a8a; }
+      .a { stroke: #64748b; stroke-width: 1.5; fill: none; marker-end: url(#arrow3); }
+    </style>
+  </defs>
+  <rect width="1200" height="660" fill="#f8fafc"/>
+  <text x="40" y="42" class="t title">启动链与内存地址</text>
+  <text x="40" y="66" class="t sub">U-Boot → hvisor → zone0 → hvisor-tool → zone1/zone2；地址以当前 sysoul 方案为例</text>
+
+  <g>
+    <rect x="40" y="104" width="470" height="62" rx="10" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="58" y="128" class="t h">1. U-Boot</text>
+    <text x="58" y="150" class="t b">5s 超时；未打断则执行 bootcmd；eMMC 上读取 boot.scr</text>
+    <rect x="40" y="196" width="470" height="62" rx="10" fill="#ffffff" stroke="#d5dbe3"/>
+    <text x="58" y="220" class="t h">2. boot.scr</text>
+    <text x="58" y="242" class="t b">ext4load hvisor.bin / board DTB / zone0 DTB / Image</text>
+    <rect x="40" y="288" width="470" height="62" rx="10" fill="#ffffff" stroke="#d5dbe3"/>
+    <text x="58" y="312" class="t h">3. bootm 0x500000 - 0x400000</text>
+    <text x="58" y="334" class="t b">hvisor 启动，zone0 使用已加载的 DTB/kernel</text>
+    <rect x="40" y="380" width="470" height="62" rx="10" fill="#ffffff" stroke="#d5dbe3"/>
+    <text x="58" y="404" class="t h">4. zone0 hvisor-tool</text>
+    <text x="58" y="426" class="t b">启动 virtio-blk/console/net/SCMI，加载 zone1/zone2</text>
+    <rect x="40" y="472" width="470" height="62" rx="10" fill="#f0fdf4" stroke="#86efac"/>
+    <text x="58" y="496" class="t h">5. zone1 / zone2 / AMP</text>
+    <text x="58" y="518" class="t b">zone1 AI、zone2 Android、PMU M0 RT-Thread 并行</text>
+    <path class="a" d="M 275 166 L 275 196"/>
+    <path class="a" d="M 275 258 L 275 288"/>
+    <path class="a" d="M 275 350 L 275 380"/>
+    <path class="a" d="M 275 442 L 275 472"/>
+  </g>
+
+  <g>
+    <text x="570" y="104" class="t h">内存地址（示意，不按比例）</text>
+    <rect x="570" y="118" width="590" height="416" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="594" y="144" width="542" height="42" rx="5" fill="#dbeafe"/>
+    <text x="608" y="164" class="t b">board DTB</text><text x="980" y="164" class="t c">0x00400000</text>
+    <rect x="594" y="194" width="542" height="42" rx="5" fill="#bfdbfe"/>
+    <text x="608" y="214" class="t b">hvisor.bin</text><text x="980" y="214" class="t c">0x00500000</text>
+    <rect x="594" y="244" width="542" height="42" rx="5" fill="#e0f2fe"/>
+    <text x="608" y="264" class="t b">zone0 DTB</text><text x="980" y="264" class="t c">0x20000000</text>
+    <rect x="594" y="294" width="542" height="42" rx="5" fill="#dbeafe"/>
+    <text x="608" y="314" class="t b">zone0 kernel Image</text><text x="980" y="314" class="t c">0x20400000</text>
+    <rect x="594" y="344" width="542" height="42" rx="5" fill="#dcfce7"/>
+    <text x="608" y="364" class="t b">AMP 固件 / UART5</text><text x="980" y="364" class="t c">0x07b00000</text>
+    <rect x="594" y="394" width="542" height="42" rx="5" fill="#fef3c7"/>
+    <text x="608" y="414" class="t b">AMP RPmsg 预留</text><text x="980" y="414" class="t c">0x07c00000–0x08100000</text>
+    <rect x="594" y="444" width="542" height="42" rx="5" fill="#f1f5f9"/>
+    <text x="608" y="464" class="t b">其余 DDR / guest 内存</text><text x="980" y="464" class="t c">按 zone 配置</text>
+    <text x="594" y="510" class="t s">保留区：hvisor、zone0 kernel/DTB、AMP 固件、RPmsg；Linux/hvisor 不得覆盖 0x07b00000–0x08100000。</text>
+  </g>
+
+  <rect x="40" y="574" width="1120" height="50" rx="9" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="58" y="604" class="t b">启动排障顺序：U-Boot 5s → boot.scr 读取 → bootm 地址 → zone0 串口 → hvisor-tool → zone1/2 → AMP UART5。</text>
+</svg>
+<figcaption>图 5-1 启动链与内存地址：U-Boot → hvisor → zone0 → hvisor-tool → zone1/zone2</figcaption></figure>
+<ul>
+<li><code>bootm 0x500000 - 0x400000</code> 把 board DTB 交给 hvisor；</li>
+<li>zone0 DTB/kernel 必须在 <code>0x20000000/0x20400000</code>；</li>
+<li>AMP 固件和 RPmsg 区域必须从 Linux/hvisor 内存中保留。</li>
+</ul>
+<p>启动命令示例：</p>
+<pre><code class="language-text">ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x500000 hvisor.bin
+ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x400000 board.dtb
+ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x20000000 zone0.dtb
+ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x20400000 Image
+bootm 0x500000 - 0x400000
+</code></pre>
+<h3 id="53-amp">5.3 AMP<a class="headerlink" href="#53-amp" title="Permanent link">#</a></h3>
+<ul>
+<li>U-Boot <code>amp_cpus_on()</code> 按名字 <code>"amp"</code> 读取 <code>amp</code> 分区；</li>
+<li><code>fit_standalone_release()</code> 释放 PMU M0；</li>
+<li>需要 <code>CONFIG_AMP</code>、<code>CONFIG_ROCKCHIP_AMP</code>、<code>CONFIG_ROCKCHIP_SMCCC</code>、<code>RKIMG_BOOTLOADER</code>。</li>
+</ul>
+<hr />
+<h2 id="6">6. 编译与产物<a class="headerlink" href="#6" title="Permanent link">#</a></h2>
+<figure class="svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="各组件编译产物与依赖关系">
+  <defs>
+    <marker id="arrow5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .t { font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+      .title { font-size: 23px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #64748b; }
+      .h { font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .b { font-size: 10.5px; fill: #334155; }
+      .s { font-size: 9.5px; fill: #64748b; }
+      .c { font-size: 9.5px; font-family: "JetBrains Mono", Consolas, monospace; fill: #1e3a8a; }
+      .a { stroke: #64748b; stroke-width: 1.4; fill: none; marker-end: url(#arrow5); }
+    </style>
+  </defs>
+  <rect width="1200" height="660" fill="#f8fafc"/>
+  <text x="40" y="42" class="t title">各组件编译产物与依赖关系</text>
+  <text x="40" y="66" class="t sub">hvisor-tool 依赖内核头文件；hvisor.ko 必须与 zone0 内核匹配；boot.scr 和所有 zone 镜像最终进入 eMMC</text>
+
+  <rect x="40" y="94" width="240" height="62" rx="10" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="58" y="118" class="t h">Linux 6.1 SDK</text>
+  <text x="58" y="138" class="t b">kernel / U-Boot / rkbin / 打包工具</text>
+
+  <rect x="300" y="94" width="220" height="62" rx="10" fill="#f0fdfa" stroke="#99f6e4"/>
+  <text x="318" y="118" class="t h">Rust</text>
+  <text x="318" y="138" class="t b">aarch64-unknown-none</text>
+
+  <rect x="540" y="94" width="240" height="62" rx="10" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="558" y="118" class="t h">Android 13 SDK</text>
+  <text x="558" y="138" class="t b">super / boot / recovery / dtbo</text>
+
+  <rect x="800" y="94" width="240" height="62" rx="10" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="818" y="118" class="t h">ARM GNU 工具链</text>
+  <text x="818" y="138" class="t b">arm-none-eabi（AMP）</text>
+
+  <rect x="40" y="204" width="190" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="56" y="228" class="t h">hvisor</text>
+  <text x="56" y="248" class="t b">make all BID=...</text>
+  <text x="56" y="266" class="t c">hvisor.bin</text>
+  <text x="56" y="282" class="t s">limit 分支 16/128/7</text>
+
+  <rect x="248" y="204" width="190" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="264" y="228" class="t h">hvisor-tool</text>
+  <text x="264" y="248" class="t b">KDIR=...</text>
+  <text x="264" y="266" class="t c">tools/hvisor</text>
+  <text x="264" y="282" class="t c">driver/hvisor.ko</text>
+
+  <rect x="456" y="204" width="190" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="472" y="228" class="t h">U-Boot</text>
+  <text x="472" y="248" class="t b">rk3588_defconfig</text>
+  <text x="472" y="266" class="t c">uboot.img</text>
+  <text x="472" y="282" class="t s">CONFIG_AMP / BOOTDELAY=5</text>
+
+  <rect x="664" y="204" width="190" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="680" y="228" class="t h">kernel 6.1</text>
+  <text x="680" y="248" class="t b">rockchip_linux_defconfig</text>
+  <text x="680" y="266" class="t c">Image / dtbs / modules</text>
+  <text x="680" y="282" class="t s">SCMI / VIRTIO_MMIO</text>
+
+  <rect x="872" y="204" width="168" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="888" y="228" class="t h">rootfs</text>
+  <text x="888" y="248" class="t b">debootstrap + 预装</text>
+  <text x="888" y="266" class="t c">rootfs.ext4</text>
+  <text x="888" y="282" class="t s">ro + data overlay</text>
+
+  <rect x="40" y="326" width="190" height="80" rx="9" fill="#f0fdf4" stroke="#bbf7d0"/>
+  <text x="56" y="350" class="t h">AMP</text>
+  <text x="56" y="370" class="t b">RT-Thread + arm-none-eabi</text>
+  <text x="56" y="388" class="t c">amp.img</text>
+  <text x="56" y="402" class="t s">load 0x07b00000</text>
+
+  <rect x="248" y="326" width="190" height="80" rx="9" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="264" y="350" class="t h">Android images</text>
+  <text x="264" y="370" class="t b">8GiB 系统盘 / 8GiB data</text>
+  <text x="264" y="388" class="t c">zone2_android.img</text>
+  <text x="264" y="402" class="t c">zone2_data.img</text>
+
+  <rect x="456" y="326" width="190" height="80" rx="9" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="472" y="350" class="t h">boot.scr</text>
+  <text x="472" y="370" class="t b">boot.cmd + mkimage</text>
+  <text x="472" y="388" class="t c">boot.scr</text>
+  <text x="472" y="402" class="t s">0x500000 / 0x400000</text>
+
+  <rect x="664" y="326" width="190" height="80" rx="9" fill="#faf5ff" stroke="#d8b4fe"/>
+  <text x="680" y="350" class="t h">zone JSON + SCMI</text>
+  <text x="680" y="370" class="t b">virtio start / zone start</text>
+  <text x="680" y="388" class="t c">zones-ai-android.json</text>
+  <text x="680" y="402" class="t s">scmi / blk / console / net</text>
+
+  <rect x="872" y="326" width="168" height="80" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="888" y="350" class="t h">frontend</text>
+  <text x="888" y="370" class="t b">原生 HTML/CSS/JS</text>
+  <text x="888" y="388" class="t c">public/</text>
+  <text x="888" y="402" class="t s">无构建</text>
+
+  <rect x="40" y="456" width="430" height="72" rx="9" fill="#dbeafe" stroke="#93c5fd"/>
+  <text x="58" y="482" class="t h">hvisor_boot.ext4（512MiB）</text>
+  <text x="58" y="502" class="t b">hvisor.bin / boot.scr / board.dtb / zone0.dtb / Image / zone1 kernel+DTB</text>
+  <text x="58" y="518" class="t s">ext4；U-Boot 读取；更新前备份</text>
+
+  <rect x="490" y="456" width="250" height="72" rx="9" fill="#fef3c7" stroke="#fcd34d"/>
+  <text x="508" y="482" class="t h">update.img（最小）</text>
+  <text x="508" y="502" class="t b">bootloader + hvisor_boot + amp</text>
+  <text x="508" y="518" class="t s">&gt;4GiB 时改用分区直刷</text>
+
+  <rect x="760" y="456" width="280" height="72" rx="9" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="778" y="482" class="t h">分区直刷</text>
+  <text x="778" y="502" class="t b">rootfs / data / Android system / userdata</text>
+  <text x="778" y="518" class="t s">upgrade_tool / dd / by-partlabel</text>
+
+  <rect x="40" y="566" width="1000" height="54" rx="9" fill="#f0fdf4" stroke="#bbf7d0"/>
+  <text x="58" y="590" class="t h">烧录 → U-Boot（5s）→ boot.scr → bootm → zone0 → hvisor virtio start → zone1/zone2</text>
+  <text x="58" y="608" class="t s">编译顺序建议：SDK/工具链 → kernel → U-Boot → hvisor/hvisor-tool → rootfs → AMP → Android → boot.scr/JSON → 打包/直刷。</text>
+
+  <path class="a" d="M 135 156 L 135 204"/>
+  <path class="a" d="M 343 156 L 343 204"/>
+  <path class="a" d="M 551 156 L 551 204"/>
+  <path class="a" d="M 759 156 L 759 204"/>
+  <path class="a" d="M 956 156 L 956 204"/>
+  <path class="a" d="M 343 290 L 343 326"/>
+  <path class="a" d="M 551 290 L 551 326"/>
+  <path class="a" d="M 759 290 L 759 326"/>
+  <path class="a" d="M 956 290 L 956 326"/>
+</svg>
+<figcaption>图 6-1 各组件编译产物与依赖关系</figcaption></figure>
+<h3 id="61-hvisor">6.1 hvisor<a class="headerlink" href="#61-hvisor" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd ~/workspace/hvisor
+# 使用 limit 分支，不要在 test/pr410 脏树发布
+make defconfig
+make all BID=aarch64/sysoul_x3300
+</code></pre>
+<p>产物：<code>target/aarch64-unknown-none/release/hvisor.bin</code>。</p>
+<h3 id="62-hvisor-tool">6.2 hvisor-tool<a class="headerlink" href="#62-hvisor-tool" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">ROCKCHIP_LINUX_SDK_DIR=&quot;$HOME/data/Linux6.1_SDK/Firefly_SDK/&quot;
+export PATH=&quot;$PATH:${ROCKCHIP_LINUX_SDK_DIR}/prebuilts/gcc/linux-x86/aarch64/gcc-arm-10.3-2021.07-x86_64-aarch64-none-linux-gnu/bin&quot;
+make all ARCH=arm64 LOG=LOG_INFO KDIR=&quot;${ROCKCHIP_LINUX_SDK_DIR}/kernel&quot;
+</code></pre>
+<p>产物：<code>tools/hvisor</code>、<code>driver/hvisor.ko</code>。hvisor 与 hvisor-tool 的 magic/MAX_DEVS 必须一致。</p>
+<h3 id="63-amp">6.3 AMP<a class="headerlink" href="#63-amp" title="Permanent link">#</a></h3>
+<p>见 <code>amp-build/README.md</code>。核心：</p>
+<pre><code class="language-bash">RTT_ROOT=&quot;$SDK/rtos&quot; RTT_EXEC_PATH=&lt;arm-none-eabi&gt;/bin \
+ROOT_PART_OFFSET=0 ROOT_PART_SIZE=0 scons -j8
+cp rtthread.bin Image/rtt.bin
+cd Image
+&quot;$SDK/rtos/bsp/rockchip/tools/mkimage&quot; -f amp.its -E -p 0xe00 amp.img
+</code></pre>
+<p>产物：<code>amp.img</code>（约 109,056 B）。未签名；若板端强制 FIT 签名，需要 SDK 的 key/sign_tool。</p>
+<h3 id="64-minicpm4">6.4 MiniCPM4 模型<a class="headerlink" href="#64-minicpm4" title="Permanent link">#</a></h3>
+<ul>
+<li>模型：<code>MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm</code></li>
+<li>大小：604,863,980 B（约 577MiB）</li>
+<li>SHA-256：<code>544c1a1845e789ee49e518eb3ec6a811ba89f97d42bea1215bcf5048a3b89e07</code></li>
+<li>路径：<code>zone1_data/models/</code></li>
+<li>转换：<code>openbmb/MiniCPM4-0.5B</code> + RKLLM toolkit 1.3.0，CPU，W8A8，<code>num_npu_core=3</code>，<code>optimization_level=0</code>，<code>max_context=2048</code></li>
+</ul>
+<h3 id="65-rootfs">6.5 rootfs<a class="headerlink" href="#65-rootfs" title="Permanent link">#</a></h3>
+<ul>
+<li>zone0：Debian 12 + hvisor-tool/hvisor.ko + 工具；</li>
+<li>zone1：Debian 12 + RKNN/RKLLM + Python/Flask+gunicorn + vendor 库 + kernel modules；</li>
+<li>rootfs ro；数据/模型/日志放 data；</li>
+<li>full-root overlay upper 在 data；</li>
+<li>不把模型和前端 devDependencies 放进 rootfs。</li>
+</ul>
+<h3 id="66-u-boot-bootscr">6.6 U-Boot 与 boot.scr<a class="headerlink" href="#66-u-boot-bootscr" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd &lt;SDK&gt;/u-boot
+make rk3588_defconfig
+# 合并 AMP 配置（或手动打开 CONFIG_AMP / CONFIG_ROCKCHIP_AMP）
+scripts/kconfig/merge_config.sh .config configs/rk-amp.config
+# 确认：CONFIG_BOOTDELAY=5；CONFIG_CMD_EXT4 或 CONFIG_CMD_FAT；CONFIG_AMP / CONFIG_ROCKCHIP_AMP
+make -j$(nproc)
+</code></pre>
+<ul>
+<li><code>uboot.img</code> 来自 U-Boot 构建；<code>trust.img</code>/<code>misc.img</code> 用 SDK/rkbin 对应产物；loader 用 <code>rkbin</code> 的 loader。</li>
+<li><code>boot.cmd</code>：
+  <code>text
+  ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x500000 hvisor.bin
+  ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x400000 board.dtb
+  ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x20000000 zone0.dtb
+  ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x20400000 Image
+  bootm 0x500000 - 0x400000</code></li>
+<li>生成 <code>boot.scr</code>：
+  <code>bash
+  mkimage -A arm64 -T script -C none -n "hvisor boot" -d boot.cmd boot.scr</code></li>
+<li>编译期 <code>CONFIG_BOOTCOMMAND</code> 指向：
+  <code>text
+  ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x43000000 boot.scr; source 0x43000000</code></li>
+<li><code>CONFIG_BOOTDELAY=5</code>：5 秒内按键进 prompt，否则执行 <code>bootcmd</code>。</li>
+<li>若保存过旧环境，首次 <code>env default -a; saveenv</code> 或擦环境，否则旧 <code>bootcmd</code>/<code>bootdelay</code> 会覆盖编译期默认值。</li>
+</ul>
+<h3 id="67-linux-kernelzone0zone1">6.7 Linux kernel（zone0/zone1）<a class="headerlink" href="#67-linux-kernelzone0zone1" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd &lt;SDK&gt;/kernel-6.1
+make ARCH=arm64 rockchip_linux_defconfig
+# 确认：
+# CONFIG_ARM_SCMI_PROTOCOL=y
+# CONFIG_ARM_SCMI_TRANSPORT_VIRTIO=y
+# CONFIG_COMMON_CLK_SCMI=y / CONFIG_RESET_SCMI=y / CONFIG_ARM_SCMI_POWER_DOMAIN=y
+# CONFIG_VIRTIO_MMIO=y / CONFIG_VIRTIO_BLK=y
+make ARCH=arm64 Image dtbs modules -j$(nproc)
+</code></pre>
+<ul>
+<li>zone0：<code>sysoul_iron.dtb</code>、<code>zone0.dtb</code>；</li>
+<li>zone1：<code>zone1-linux-npu.dtb</code>（RKLLM/NPU）和/或 Android 对应 DTB；</li>
+<li>产物 <code>Image</code>、DTB、<code>modules</code> 放进 <code>hvisor_boot</code> 或 rootfs 的 <code>/lib/modules</code>；</li>
+<li>如果改内核，<code>hvisor.ko</code> 必须用同一内核重新编译。</li>
+</ul>
+<h3 id="68-android-guest-android-13">6.8 Android guest（当前基线 Android 13）<a class="headerlink" href="#68-android-guest-android-13" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd &lt;ANDROID_SDK&gt;
+source build/envsetup.sh
+lunch xiuos_rk3588-userdebug
+./build.sh -AUCKu -d xiuos_rk3588_new
+</code></pre>
+<ul>
+<li>当前基线是 Android 13/5.10；Android 14/6.1 的 GKI、A/B/dynamic/AVB、vendor_boot 等需 SDK 到位后确认。</li>
+<li>产物：<code>super.img</code>、<code>boot.img</code>、<code>recovery.img</code>、<code>dtbo.img</code>、<code>vbmeta.img</code>、<code>vendor_dlkm.img</code> 等。</li>
+<li>把这些镜像写进 8GiB <code>zone2_android</code> 的嵌套 GPT；<strong>不含 userdata</strong>；userdata 单独放 <code>zone2_data</code>。</li>
+<li>需要 <code>CONFIG_VIRTIO_BLK</code>、<code>virtio_mmio</code> 节点、<code>boot_devices</code>、SCMI/GPU/NPU 配置；Android 侧 fstab 用 <code>/dev/block/vdb1</code>。</li>
+</ul>
+<h3 id="69">6.9 前端<a class="headerlink" href="#69" title="Permanent link">#</a></h3>
+<ul>
+<li>前端在 <code>public/</code>，是原生 HTML/CSS/JS，<strong>不需要编译</strong>；</li>
+<li>Flask <code>static_folder</code> 直接服务，不需要 Node、npm、dist；</li>
+<li>模型和前端 devDependencies 不放进 rootfs；截图工具 Playwright 只在开发机。</li>
+</ul>
+<h3 id="610-updateimg">6.10 update.img 与分区镜像<a class="headerlink" href="#610-updateimg" title="Permanent link">#</a></h3>
+<ul>
+<li><code>update.img</code> 可由 Rockchip <code>Linux_Pack_Firmware</code>/<code>mkupdate.sh</code> 按 <code>package-file</code> 打包；</li>
+<li>当前完整布局超过 4GiB 时，<code>update.img</code> 容易失败；建议：</li>
+<li><code>update.img</code> 只放 bootloader + hvisor_boot + amp（体积小）；</li>
+<li>rootfs/data/Android 系统盘/userdata 按分区直刷；</li>
+<li>分区直刷可用 <code>upgrade_tool</code>/<code>rkdeveloptool</code>/Linux <code>dd</code>，以 <code>by-partlabel</code> 或 <code>parameter</code> 偏移为准；</li>
+<li>完整命令见 §17。</li>
+</ul>
+<hr />
+<h2 id="7">7. 烧写与首次部署<a class="headerlink" href="#7" title="Permanent link">#</a></h2>
+<blockquote>
+<p>以下命令均为示例，设备名必须按现场 <code>lsblk</code>/<code>by-partlabel</code> 替换。</p>
+</blockquote>
+<ol>
+<li>在 eMMC 上创建 GPT 和分区（见 §4.2）。</li>
+<li>写入 bootloader：loader/security/uboot/trust/misc。</li>
+<li>格式化 <code>hvisor_boot</code> 为 ext4，写入 hvisor/DTB/Image/boot.scr。</li>
+<li>写入 <code>amp.img</code> 到 <code>amp</code> 分区起始。</li>
+<li>写入 <code>zone0_rootfs</code>/<code>zone1_rootfs</code>（ro ext4/erofs）。</li>
+<li>格式化 <code>zone0_data</code>/<code>zone1_data</code> 为 ext4。</li>
+<li>写入 <code>zone2_android</code> 系统盘（嵌套 GPT，无 userdata）。</li>
+<li>在 <code>zone2_data</code> 创建 GPT + userdata 分区，首次由 Android 格式化。</li>
+<li>启动 U-Boot，确认 5 秒后自动进入 hvisor。</li>
+<li>在 zone0 挂载/检查 <code>hvisor_boot</code>，启动 hvisor-tool，再启动 zone1/zone2。</li>
+</ol>
+<blockquote>
+<p>不把 <code>update.img</code> 当成唯一部署方式：整体镜像可能超过 4GiB，且 Android raw 盘较大；建议按分区直接刷写，保留可恢复路径。</p>
+</blockquote>
+<hr />
+<h2 id="8-zone0-linux">8. zone0：根 Linux<a class="headerlink" href="#8-zone0-linux" title="Permanent link">#</a></h2>
+<ul>
+<li>Debian 12；rootfs ro；full-root overlay；</li>
+<li><code>/data</code>：zone0_data 的 overlay upper/work；</li>
+<li>hvisor-tool、<code>hvisor.ko</code>、zone 配置；</li>
+<li>网络：zone0 管理网，zone1/zone2 的 virtio-net；</li>
+<li><strong>不在这里跑 RKLLM/Python 模型</strong>；AI 服务在 zone1。</li>
+</ul>
+<hr />
+<h2 id="9-zone1ai-linux">9. zone1：AI Linux<a class="headerlink" href="#9-zone1ai-linux" title="Permanent link">#</a></h2>
+<ul>
+<li>Debian 12；rootfs ro；data overlay；</li>
+<li>RKNN runtime：<code>librknnrt.so</code>、<code>rknn_server</code>；</li>
+<li>RKLLM runtime：<code>librkllmrt.so</code> 1.3.0；</li>
+<li>MiniCPM4 模型放 <code>zone1_data/models</code>；</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>模型</td>
+<td>MiniCPM4-0.5B</td>
+</tr>
+<tr>
+<td>量化</td>
+<td>W8A8</td>
+</tr>
+<tr>
+<td>文件大小</td>
+<td>604,863,980 B（约 577MiB）</td>
+</tr>
+<tr>
+<td>SHA-256</td>
+<td><code>544c1a1845e789ee49e518eb3ec6a811ba89f97d42bea1215bcf5048a3b89e07</code></td>
+</tr>
+<tr>
+<td>RKLLM runtime</td>
+<td>1.3.0</td>
+</tr>
+<tr>
+<td>NPU driver</td>
+<td>rknpu 0.9.8</td>
+</tr>
+<tr>
+<td>官方基准</td>
+<td>45.3 tok/s，TTFT ≈135ms，≈535MB</td>
+</tr>
+<tr>
+<td>板端实测</td>
+<td>待上板回填</td>
+</tr>
+<tr>
+<td>固定参数</td>
+<td>temperature 0.8 / max tokens 256 / max_context 2048 / thinking off</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>固定参数：temperature 0.8、max tokens 256、max_context 2048、thinking off；</li>
+<li>一问一答：<code>/api/chat</code> 只接收 <code>{question}</code>，不拼历史；</li>
+<li><code>/api/status</code>：模型/NPU/tok_s/memory；</li>
+<li><code>/api/metrics</code>：<code>RKLLMPerfStat</code>。</li>
+</ul>
+<h3 id="91">9.1 推理服务<a class="headerlink" href="#91" title="Permanent link">#</a></h3>
+<p>Python Flask + gunicorn 在 zone1 运行：</p>
+<pre><code class="language-bash">RKLLM_MODEL_PATH=/data/models/MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm \
+RKLLM_LIB=/opt/rkllm/lib/librkllmrt.so \
+WEB_ROOT=/opt/rkllm/public \
+gunicorn --workers 1 --worker-class gthread --threads 4 --timeout 0 \
+  --bind 0.0.0.0:8080 flask_server:app
+</code></pre>
+<p>模型未加载时：</p>
+<ul>
+<li><code>/api/chat</code> 返回 503；</li>
+<li><code>/api/status</code> 返回 <code>last_error</code>，不会假装 ready。</li>
+</ul>
+<h3 id="92-virtio-scmi">9.2 VirtIO-SCMI 配置<a class="headerlink" href="#92-virtio-scmi" title="Permanent link">#</a></h3>
+<p>SCMI 让 zone1/zone2 通过 virtio 获取时钟、复位和电源域。host 侧 hvisor-tool 暴露 <code>type: "scmi"</code> 设备，guest 侧使用 <code>arm,scmi-virtio</code>。</p>
+<p><strong>guest kernel 6.1 配置：</strong></p>
+<pre><code class="language-text">CONFIG_ARM_SCMI_PROTOCOL=y
+CONFIG_ARM_SCMI_TRANSPORT_VIRTIO=y
+CONFIG_ARM_SCMI_TRANSPORT_VIRTIO_VERSION1_COMPLIANCE=y
+CONFIG_COMMON_CLK_SCMI=y
+CONFIG_RESET_SCMI=y
+CONFIG_ARM_SCMI_POWER_DOMAIN=y
+CONFIG_VIRTIO_MMIO=y
+</code></pre>
+<p><strong>guest DTS（示例，zone1 NPU）：</strong></p>
+<pre><code class="language-dts">firmware {
+    scmi {
+        compatible = &quot;arm,scmi-virtio&quot;;
+        #address-cells = &lt;1&gt;;
+        #size-cells = &lt;0&gt;;
+        phandle = &lt;0x1000&gt;;
+
+        scmi_clk: protocol@14 {
+            reg = &lt;0x14&gt;;
+            #clock-cells = &lt;1&gt;;
+        };
+        scmi_rst: protocol@16 {
+            reg = &lt;0x16&gt;;
+            #reset-cells = &lt;1&gt;;
+        };
+        scmi_pwr: protocol@11 {
+            reg = &lt;0x11&gt;;
+            #power-domain-cells = &lt;1&gt;;
+        };
+    };
+};
+
+virtio_mmio@ff9c0000 {
+    dma-coherent;
+    interrupt-parent = &lt;&amp;gic&gt;;
+    interrupts = &lt;GIC_SPI 0x24 IRQ_TYPE_EDGE_RISING&gt;;
+    reg = &lt;0x0 0xff9c0000 0x0 0x200&gt;;
+    compatible = &quot;virtio,mmio&quot;;
+};
+</code></pre>
+<p>NPU 的 <code>clocks</code>/<code>resets</code>/<code>power-domains</code> 分别引用 <code>&amp;scmi_clk</code>、<code>&amp;scmi_rst</code>、<code>&amp;scmi_pwr</code>，ID 使用虚拟 ID，例如 0–7/0–5/0–2。</p>
+<p><strong>hvisor-tool zone JSON：</strong></p>
+<pre><code class="language-json">{
+  &quot;type&quot;: &quot;scmi&quot;,
+  &quot;addr&quot;: &quot;0xff9c0000&quot;,
+  &quot;len&quot;: &quot;0x200&quot;,
+  &quot;irq&quot;: &quot;0x44&quot;,
+  &quot;status&quot;: &quot;enable&quot;,
+  &quot;clock_ids&quot;: [0, 1, 2, 3, 4, 5, 6, 7],
+  &quot;reset_ids&quot;: [0, 1, 2, 3, 4, 5],
+  &quot;power_ids&quot;: [0, 1, 2]
+}
+</code></pre>
+<ul>
+<li>zone2 GPU 的示例：<code>addr 0xffa10000</code>、<code>irq 0x66</code>、<code>clock_ids</code> 从 8 开始、<code>reset_ids</code> 从 6 开始、<code>power_ids</code> 从 3 开始；具体以 <code>hvisor-tool/examples/rk3588-aarch64/with_virtio_scmi/</code> 和 <code>hvisor/platform/aarch64/sysoul_x3300-scmi/</code> 的配置为准。</li>
+<li>zone0 侧还需在 <code>zone0.dts</code> 的 <code>hvisor_virtio_device</code>/物理资源映射中声明被暴露的时钟、复位、电源域；参考 <code>platform/aarch64/sysoul_x3300-scmi/image/dts/zone0.dts</code> 和该平台 README。</li>
+<li>验证：
+  <code>bash
+  dmesg | grep -i scmi
+  ls /sys/kernel/debug/clk
+  cat /sys/kernel/debug/clk/clk_summary
+  dmesg | grep -i rknpu</code></li>
+<li>SCMI 的虚拟 ID 必须和 guest DTS 的引用一致；不要直接把物理 clock ID 写进 guest。</li>
+</ul>
+<hr />
+<h2 id="10-zone2android-guest">10. zone2：Android guest<a class="headerlink" href="#10-zone2android-guest" title="Permanent link">#</a></h2>
+<h3 id="101">10.1 系统盘<a class="headerlink" href="#101" title="Permanent link">#</a></h3>
+<ul>
+<li><code>zone2_android</code> 8GiB raw，嵌套 GPT；</li>
+<li>不包含 userdata；</li>
+<li>分区见 §4.3。</li>
+</ul>
+<h3 id="102-userdata">10.2 userdata<a class="headerlink" href="#102-userdata" title="Permanent link">#</a></h3>
+<ul>
+<li><code>zone2_data</code> 8GiB GPT，一个 <code>userdata</code>；</li>
+<li>Android vendor fstab：
+  <code>text
+  /dev/block/vdb1 /data f2fs ... latemount,wait,check,fileencryption=...,keydirectory=/metadata/vold/metadata_encryption,quota,formattable,reservedsize=128M,checkpoint=fs</code></li>
+<li>recovery fstab 同步；</li>
+<li>SELinux 加 <code>/dev/block/vdb1</code> 标签；</li>
+<li>hvisor-tool zone2 两个 blk。</li>
+</ul>
+<h3 id="103-android-14">10.3 Android 14<a class="headerlink" href="#103-android-14" title="Permanent link">#</a></h3>
+<p>Android 14/6.1、GKI、A/B/dynamic/AVB、vendor_boot、boot_devices、SCMI/GPU 仍需 SDK 到位后确认；本手册暂以 Android 13 为基线。</p>
+<hr />
+<h2 id="11-rt-thread-amp">11. RT-Thread AMP<a class="headerlink" href="#11-rt-thread-amp" title="Permanent link">#</a></h2>
+<ul>
+<li>MCU：PMU Cortex-M0；</li>
+<li>固件：<code>amp.img</code>，load 0x07b00000；</li>
+<li>串口：UART5 M0，1,500,000 8N1；</li>
+<li>不需要 rpmsg；RPmsg 区域仍保留；</li>
+<li>U-Boot <code>amp_cpus_on()</code> 从 <code>amp</code> 分区加载；</li>
+<li>启动日志应出现 <code>Handle standalone: 'mcu' at 0x07b00000</code>；</li>
+<li>若 UART 无输出：检查 <code>CONFIG_AMP</code>、<code>amp</code> 分区、UART5 引脚/时钟/波特率。</li>
+</ul>
+<hr />
+<h2 id="12-web-api">12. Web 与 API<a class="headerlink" href="#12-web-api" title="Permanent link">#</a></h2>
+<ul>
+<li>前端：<code>public/</code> 原生 HTML/CSS/JS，浅色、低装饰；Flask 静态服务；</li>
+<li>不需要编译，不需要 Node 运行时；</li>
+<li>一问一答；SSE 流式；无历史；</li>
+<li><code>POST /api/chat</code>：<code>{question}</code>；</li>
+<li><code>GET /api/status</code>：model/quant/npu_ready/tok_s/memory_mb；</li>
+<li><code>GET /api/metrics</code>：最近一次 <code>RKLLMPerfStat</code>；</li>
+<li><code>?demo=1</code> 仅为截图/离线演示，不代表真实模型。</li>
+</ul>
+<figure class="svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-label="Web 请求、SSE 与 RKLLM 推理数据流">
+  <defs>
+    <marker id="arrow4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .t { font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+      .title { font-size: 23px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #64748b; }
+      .h { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .b { font-size: 11px; fill: #334155; }
+      .s { font-size: 10px; fill: #64748b; }
+      .c { font-size: 10px; font-family: "JetBrains Mono", Consolas, monospace; fill: #1e3a8a; }
+      .a { stroke: #64748b; stroke-width: 1.5; fill: none; marker-end: url(#arrow4); }
+      .r { stroke: #2563eb; stroke-width: 1.5; fill: none; marker-end: url(#arrow4); }
+    </style>
+  </defs>
+  <rect width="1200" height="560" fill="#f8fafc"/>
+  <text x="40" y="42" class="t title">Web / API / 推理数据流</text>
+  <text x="40" y="66" class="t sub">前端只依赖 Python 后端；无 Node BFF；一问一答、SSE 流式、无历史</text>
+
+  <rect x="40" y="120" width="210" height="120" rx="12" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="58" y="146" class="t h">浏览器 / Android</text>
+  <text x="58" y="168" class="t b">zone2 Chrome/WebView</text>
+  <text x="58" y="188" class="t b">输入框 + 流式气泡</text>
+  <text x="58" y="208" class="t s">同一页面只保留当前 Q&amp;A</text>
+
+  <rect x="330" y="108" width="300" height="146" rx="12" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="348" y="134" class="t h">Flask + gunicorn :8080</text>
+  <text x="348" y="157" class="t b">静态 public/</text>
+  <text x="348" y="178" class="t c">POST /api/chat {question}</text>
+  <text x="348" y="198" class="t c">GET /api/status</text>
+  <text x="348" y="218" class="t c">GET /api/metrics</text>
+  <text x="348" y="239" class="t s">固定 temperature/max tokens/thinking</text>
+
+  <rect x="710" y="108" width="260" height="146" rx="12" fill="#f0fdfa" stroke="#99f6e4"/>
+  <text x="728" y="134" class="t h">Python inference</text>
+  <text x="728" y="157" class="t b">Flask worker + queue.Queue</text>
+  <text x="728" y="178" class="t b">ctypes + librkllmrt.so</text>
+  <text x="728" y="199" class="t b">keep_history=0</text>
+  <text x="728" y="220" class="t s">无 5ms 轮询；callback → SSE</text>
+
+  <rect x="1010" y="108" width="150" height="146" rx="12" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="1028" y="134" class="t h">RKLLM / NPU</text>
+  <text x="1028" y="157" class="t b">MiniCPM4-0.5B</text>
+  <text x="1028" y="178" class="t b">W8A8</text>
+  <text x="1028" y="199" class="t b">/dev/rknpu</text>
+  <text x="1028" y="220" class="t s">45.3 tok/s 基准</text>
+
+  <path class="r" d="M 250 166 L 330 166"/>
+  <text x="258" y="156" class="t s">POST</text>
+  <path class="a" d="M 630 166 L 710 166"/>
+  <text x="642" y="156" class="t s">run</text>
+  <path class="a" d="M 970 166 L 1010 166"/>
+  <text x="976" y="156" class="t s">NPU</text>
+
+  <path class="r" d="M 1010 206 C 900 270, 420 270, 250 226"/>
+  <text x="430" y="270" class="t s">SSE：data: {"token": "..."} → 气泡即时追加 → [DONE]</text>
+
+  <rect x="40" y="318" width="1120" height="74" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="58" y="343" class="t h">状态与指标</text>
+  <text x="58" y="365" class="t b">/api/status：model · quant · npu_ready · tok_s · memory_mb；无数据时返回 null，前端显示 —</text>
+  <text x="58" y="383" class="t s">/api/metrics：RKLLMPerfStat 的 prefill_time_ms / generate_time_ms / generate_tokens / memory_usage_mb</text>
+
+  <rect x="40" y="420" width="1120" height="74" rx="10" fill="#f0fdf4" stroke="#bbf7d0"/>
+  <text x="58" y="445" class="t h">边界</text>
+  <text x="58" y="467" class="t b">无 Node/Fastify；无 SQLite/历史；无 FastAPI/uvicorn；无 C++ daemon；模型和前端 devDependencies 不进 rootfs。</text>
+  <text x="58" y="485" class="t s">浏览器只看到当前问答；刷新/新对话即清空；每个请求独立。</text>
+
+  <rect x="40" y="514" width="1120" height="28" rx="7" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="58" y="533" class="t s">启动顺序：zone1 gunicorn → /api/status ready → zone2 浏览器访问 http://&lt;zone1-ip&gt;:8080/</text>
+</svg>
+<figcaption>图 12-1 Web / API / SSE / RKLLM 数据流</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th>接口</th>
+<th>方法</th>
+<th>输入</th>
+<th>输出</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/api/chat</code></td>
+<td>POST</td>
+<td><code>{"question":"..."}</code></td>
+<td>SSE <code>data: {"token":"..."}</code> + <code>[DONE]</code></td>
+<td>一问一答；参数固定在服务端</td>
+</tr>
+<tr>
+<td><code>/api/status</code></td>
+<td>GET</td>
+<td>—</td>
+<td><code>model/quant/npu_ready/tok_s/memory_mb/last_error</code></td>
+<td>无实测时 <code>tok_s/memory_mb</code> 为 null</td>
+</tr>
+<tr>
+<td><code>/api/metrics</code></td>
+<td>GET</td>
+<td>—</td>
+<td><code>RKLLMPerfStat</code> 最近值</td>
+<td>prefill/generate/memory</td>
+</tr>
+<tr>
+<td><code>/api/health</code></td>
+<td>GET</td>
+<td>—</td>
+<td><code>{ok, model_ready, npu_ready}</code></td>
+<td>存活检查</td>
+</tr>
+</tbody>
+</table>
+<p>截图：</p>
+<ul>
+<li><code>rkllm-web/screenshots/portrait.png</code></li>
+<li><code>rkllm-web/screenshots/landscape.png</code></li>
+</ul>
+<hr />
+<h2 id="13_1">13. 升级、回滚与恢复<a class="headerlink" href="#13_1" title="Permanent link">#</a></h2>
+<h3 id="131-hvisor_boot">13.1 hvisor_boot<a class="headerlink" href="#131-hvisor_boot" title="Permanent link">#</a></h3>
+<ul>
+<li>平时 ro；更新时 rw；</li>
+<li>更新前备份到 <code>zone0_data/backup/</code>；</li>
+<li>改 <code>boot.scr</code> 后 <code>sync</code>、<code>umount</code>、<code>reboot</code>；</li>
+<li>hvisor.bin/DTB/Image 更新后重启生效；</li>
+<li>zone1/zone2 kernel/DTB 更新前先停对应 zone。</li>
+</ul>
+<h3 id="132-rootfs">13.2 rootfs<a class="headerlink" href="#132-rootfs" title="Permanent link">#</a></h3>
+<ul>
+<li>rootfs ro；新版本写回 rootfs 分区；</li>
+<li>full-root overlay upper 用版本化目录，rootfs 升级切新 upper；</li>
+<li>失败时用旧 rootfs 分区/备份恢复。</li>
+</ul>
+<h3 id="133-android">13.3 Android<a class="headerlink" href="#133-android" title="Permanent link">#</a></h3>
+<ul>
+<li>系统盘和 userdata 分离：重刷系统盘不丢 userdata；</li>
+<li>系统盘更新前确认 fstab/SELinux 与 userdata 路径；</li>
+<li>userdata 备份在 host 侧按 raw 块进行，Android FBE 下不要在 host 直接挂载。</li>
+</ul>
+<h3 id="134-u-boot">13.4 U-Boot 恢复<a class="headerlink" href="#134-u-boot" title="Permanent link">#</a></h3>
+<ul>
+<li>5 秒超时内进入 prompt；</li>
+<li>可从 hvisor_boot 备份或外部介质加载；</li>
+<li>旧环境变量可能覆盖 bootcmd/bootdelay，必要时 <code>env default -a; saveenv</code>。</li>
+</ul>
+<hr />
+<h2 id="14">14. 故障排查<a class="headerlink" href="#14" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>优先检查</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U-Boot 不进 hvisor</td>
+<td>boot.scr 路径、ext4 读取、bootcmd、环境变量</td>
+</tr>
+<tr>
+<td>hvisor 启动后 zone0 挂起</td>
+<td>kernel/DTB 地址、hvisor_boot 文件、串口</td>
+</tr>
+<tr>
+<td>zone1 起不来</td>
+<td>hvisor-tool、内存/CPU、virtio/SCMI、kernel/DTB</td>
+</tr>
+<tr>
+<td>Android 起不来</td>
+<td>vda/vdb、嵌套 GPT、boot_devices、super、SELinux</td>
+</tr>
+<tr>
+<td>Android 挂载 /data 失败</td>
+<td>fstab <code>/dev/block/vdb1</code>、SELinux 标签、userdata GPT、vold/checkpoint</td>
+</tr>
+<tr>
+<td>AMP 无 UART</td>
+<td>CONFIG_AMP、amp 分区、UART5 1.5M、GPIO4_D4/D5</td>
+</tr>
+<tr>
+<td><code>/api/chat</code> 503</td>
+<td><code>RKLLM_MODEL_PATH</code>、模型文件、<code>librkllmrt.so</code>、模型版本</td>
+</tr>
+<tr>
+<td><code>/api/status</code> tok_s 为 null</td>
+<td>还没有完成一次推理；跑一次后再看</td>
+</tr>
+<tr>
+<td>流式不即时</td>
+<td>gunicorn gthread、<code>stream_with_context</code>、<code>X-Accel-Buffering</code>、fetch reader</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="15">15. 已知限制与版本矩阵<a class="headerlink" href="#15" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Android 14/6.1 SDK</td>
+<td>待到位；A/B/dynamic/AVB/vendor_boot 待确认</td>
+</tr>
+<tr>
+<td>Android guest 真板启动</td>
+<td>待验证</td>
+</tr>
+<tr>
+<td>Android userdata 独立盘</td>
+<td>fstab/SELinux/FBE/OTA 待验证</td>
+</tr>
+<tr>
+<td>MiniCPM4 实际 tok/s</td>
+<td>官方 45.3 tok/s，板端待实测</td>
+</tr>
+<tr>
+<td>MiniCPM4 中文质量</td>
+<td>0.5B 限制；复杂任务回退 Qwen3-0.6B/3.5-0.8B</td>
+</tr>
+<tr>
+<td>hvisor limit 分支</td>
+<td>需与 hvisor-tool ABI 匹配；当前测试树不可直接发布</td>
+</tr>
+<tr>
+<td>U-Boot FIT 签名</td>
+<td>amp.img 未签名；安全启动需额外签名</td>
+</tr>
+<tr>
+<td>eMMC 实际容量</td>
+<td>以 <code>lsblk</code>/厂商参数为准；预留 spare</td>
+</tr>
+<tr>
+<td>hvisor_boot ext4</td>
+<td>需 U-Boot ext4 读取支持；特性兼容需验证</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="16">16. 附录<a class="headerlink" href="#16" title="Permanent link">#</a></h2>
+<h3 id="161">16.1 分区名<a class="headerlink" href="#161" title="Permanent link">#</a></h3>
+<p><code>security</code>、<code>uboot</code>、<code>trust</code>、<code>misc</code>、<code>hvisor_boot</code>、<code>amp</code>、<code>zone0_rootfs</code>、<code>zone0_data</code>、<code>zone1_rootfs</code>、<code>zone1_data</code>、<code>zone2_android</code>、<code>zone2_data</code>。</p>
+<h3 id="162">16.2 关键路径<a class="headerlink" href="#162" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>文件</th>
+<th>路径</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>hvisor.bin</td>
+<td><code>target/aarch64-unknown-none/release/hvisor.bin</code></td>
+</tr>
+<tr>
+<td>hvisor-tool</td>
+<td><code>tools/hvisor</code></td>
+</tr>
+<tr>
+<td>hvisor.ko</td>
+<td><code>driver/hvisor.ko</code></td>
+</tr>
+<tr>
+<td>boot.scr</td>
+<td><code>boot.cmd</code> + <code>mkimage -T script</code></td>
+</tr>
+<tr>
+<td>hvisor_boot.ext4</td>
+<td><code>hvisor_boot/</code> 目录 + <code>mkfs.ext4 -d</code></td>
+</tr>
+<tr>
+<td>update.img</td>
+<td><code>package-file</code> + <code>mkupdate.sh</code></td>
+</tr>
+<tr>
+<td>amp.img</td>
+<td><code>amp-build/amp.img</code></td>
+</tr>
+<tr>
+<td>MiniCPM4</td>
+<td><code>zone1_data/models/MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm</code></td>
+</tr>
+<tr>
+<td>Web</td>
+<td><code>rkllm-web/public/</code></td>
+</tr>
+<tr>
+<td>手册</td>
+<td><code>rk3588-hvisor-manual.md</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="163">16.3 部署检查清单<a class="headerlink" href="#163" title="Permanent link">#</a></h3>
+<ul>
+<li>[ ] eMMC GPT 分区与 §4 一致；</li>
+<li>[ ] bootloader/hvisor_boot/amp 写入；</li>
+<li>[ ] zone0/zone1 rootfs ro + data；</li>
+<li>[ ] zone2 系统盘 nested GPT（无 userdata）；</li>
+<li>[ ] zone2_data GPT userdata；</li>
+<li>[ ] fstab <code>/dev/block/vdb1</code>、SELinux 标签、recovery fstab；</li>
+<li>[ ] hvisor-tool zone2 两个 blk；</li>
+<li>[ ] AMP U-Boot 配置与 UART5；</li>
+<li>[ ] <code>/api/status</code> 与真实 tok/s；</li>
+<li>[ ] 升级/回滚路径演练。</li>
+</ul>
+<hr />
+<h2 id="17">17. 端到端操作流程<a class="headerlink" href="#17" title="Permanent link">#</a></h2>
+<blockquote>
+<p>这一章把 §1–§16 串成“照着做”的顺序。命令中的 <code>&lt;SDK&gt;</code>、<code>&lt;ANDROID_SDK&gt;</code>、<code>&lt;hvisor_boot_part&gt;</code>、IP 和分区名都要按现场替换。所有示例都不包含真实密钥、密码、序列号。</p>
+</blockquote>
+<h3 id="171-sdk">17.1 准备主机、SDK 与工具链<a class="headerlink" href="#171-sdk" title="Permanent link">#</a></h3>
+<p><strong>目标机</strong>：RK3588 板卡、128GB eMMC、串口（UART2，115200 8N1）、USB OTG；主机与板卡在同一网段，主机示例 IP <code>192.168.255.1</code>。</p>
+<pre><code class="language-bash"># 主机
+sudo apt install -y repo git build-essential bc bison flex \
+  libssl-dev libncurses-dev python3 python3-pip \
+  qemu-user-static debootstrap e2fsprogs gdisk \
+  picocom minicom android-tools-adb android-tools-fastboot
+</code></pre>
+<p><strong>SDK 目录</strong>：</p>
+<pre><code class="language-bash">export SDK=&lt;Linux 6.1 SDK 根目录&gt;             # 例如 ~/data/Linux6.1_SDK/Firefly_SDK
+export ANDROID_SDK=&lt;Android 13 SDK 根目录&gt;    # 例如 ~/data/rockchip_android13_sdk
+export WORK=~/rk3588-hvisor
+mkdir -p &quot;$WORK&quot;
+cd &quot;$WORK&quot;
+</code></pre>
+<p><strong>获取 SDK</strong>（以 repo 管理为例；厂商 release 包直接解压即可）：</p>
+<pre><code class="language-bash">repo init -u &lt;manifest-url&gt; -b &lt;branch&gt;
+repo sync -j8
+</code></pre>
+<ul>
+<li>Linux 6.1 SDK：内核、U-Boot、rkbin、Buildroot/Debian、打包工具；</li>
+<li>Android 13 SDK：当前基线；Android 14 需等 SDK 到位后重做 GKI/AVB/dynamic 部分；</li>
+<li>Rust 目标：</li>
+</ul>
+<pre><code class="language-bash">rustup target add aarch64-unknown-none
+</code></pre>
+<p><strong>工具链</strong>：</p>
+<pre><code class="language-bash">export PATH=&quot;$SDK/prebuilts/gcc/linux-x86/aarch64/gcc-arm-10.3-2021.07-x86_64-aarch64-none-linux-gnu/bin:$PATH&quot;
+aarch64-none-linux-gnu-gcc --version
+</code></pre>
+<h3 id="172-hvisor-hvisor-tool">17.2 编译 hvisor 与 hvisor-tool<a class="headerlink" href="#172-hvisor-hvisor-tool" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd &quot;$WORK&quot;
+git clone &lt;hvisor-repo&gt; hvisor
+git clone &lt;hvisor-tool-repo&gt; hvisor-tool
+cd hvisor
+# 使用支持更多 zone/virtio 的 limit 分支
+git checkout luanlai/raise-zone-and-vdev-limits
+make defconfig
+# Linux + VirtIO-SCMI 平台；不用 SCMI 时改成 aarch64/sysoul_x3300
+make all BID=aarch64/sysoul_x3300-scmi -j$(nproc)
+ls -l target/aarch64-unknown-none/release/hvisor.bin
+</code></pre>
+<pre><code class="language-bash">cd &quot;$WORK/hvisor-tool&quot;
+export ROCKCHIP_LINUX_SDK_DIR=&quot;$SDK&quot;
+export PATH=&quot;$SDK/prebuilts/gcc/linux-x86/aarch64/gcc-arm-10.3-2021.07-x86_64-aarch64-none-linux-gnu/bin:$PATH&quot;
+make all ARCH=arm64 LOG=LOG_INFO KDIR=&quot;$SDK/kernel-6.1&quot; -j$(nproc)
+ls -l tools/hvisor driver/hvisor.ko
+</code></pre>
+<ul>
+<li><code>hvisor.ko</code> 必须和最终 zone0 内核版本/配置一致；换内核后要重编。</li>
+<li>确认 ABI：<code>MAX_ZONE_NUM</code>、<code>MAX_DEVS</code>、<code>CONFIG_MAGIC_VERSION</code> 与 hvisor-tool 一致；limit 分支当前为 16/128/7，实际以分支头为准。</li>
+<li>产物路径见 §16.2。</li>
+</ul>
+<h3 id="173-u-boot-bootscr">17.3 编译 U-Boot 与 boot.scr<a class="headerlink" href="#173-u-boot-bootscr" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd &quot;$SDK/u-boot&quot;
+make rk3588_defconfig
+# 合并 AMP 配置
+scripts/kconfig/merge_config.sh .config configs/rk-amp.config
+# 用 menuconfig 或直接改 .config：
+# CONFIG_BOOTDELAY=5
+# CONFIG_AMP=y
+# CONFIG_ROCKCHIP_AMP=y
+# CONFIG_ROCKCHIP_SMCCC=y
+# CONFIG_CMD_EXT4=y 或 CONFIG_CMD_FAT=y
+# CONFIG_BOOTCOMMAND=&quot;ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x43000000 boot.scr; source 0x43000000&quot;
+make -j$(nproc)
+</code></pre>
+<ul>
+<li>U-Boot 产物：<code>uboot.img</code>；<code>trust.img</code>、<code>misc.img</code> 用 SDK/rkbin 对应产物；loader 用 <code>rkbin</code> 的 loader。</li>
+<li><code>hvisor_boot</code> 的 ext4 分区号要填对（本方案通常是 <code>mmc 0:5</code>，以 <code>sgdisk -p</code> 为准）。</li>
+<li>生成 <code>boot.scr</code>：</li>
+</ul>
+<pre><code class="language-bash">cat &gt; boot.cmd &lt;&lt;'EOF'
+ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x500000 hvisor.bin
+ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x400000 board.dtb
+ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x20000000 zone0.dtb
+ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x20400000 Image
+bootm 0x500000 - 0x400000
+EOF
+mkimage -A arm64 -T script -C none -n &quot;hvisor boot&quot; -d boot.cmd boot.scr
+</code></pre>
+<ul>
+<li>若 U-Boot 没有 <code>CONFIG_FS_EXT4</code>，<code>ext4load</code> 会失败：要么加 <code>CONFIG_FS_EXT4=y</code>，要么把 <code>hvisor_boot</code> 改成 FAT 并用 <code>fatload</code>。</li>
+<li>保存过旧环境时，首次进 prompt 执行 <code>env default -a; saveenv</code>，否则旧的 <code>bootcmd</code>/<code>bootdelay</code> 会覆盖编译期默认值。</li>
+</ul>
+<h3 id="174-kerneldtb-rootfs">17.4 编译 kernel、DTB 与 rootfs<a class="headerlink" href="#174-kerneldtb-rootfs" title="Permanent link">#</a></h3>
+<p><strong>kernel 6.1：</strong></p>
+<pre><code class="language-bash">cd &quot;$SDK/kernel-6.1&quot;
+make ARCH=arm64 rockchip_linux_defconfig
+# 确认 SCMI/VirtIO（见 §9.2）与 zone 需要的 NPU/GPU/Android 驱动
+make ARCH=arm64 Image dtbs modules -j$(nproc)
+</code></pre>
+<p><strong>DTB：</strong></p>
+<pre><code class="language-bash">cd &quot;$WORK/hvisor/platform/aarch64/sysoul_x3300-scmi/image/dts&quot;
+make          # 或按 Makefile 用 dtc -I dts -O dtb
+ls *.dtb
+</code></pre>
+<ul>
+<li>zone0：<code>sysoul_iron.dtb</code>、<code>zone0.dtb</code>；</li>
+<li>zone1：<code>zone1-linux-npu.dtb</code>；</li>
+<li>zone2：Android 对应 DTB；</li>
+<li>产物和 <code>Image</code>、zone1/zone2 kernel/DTB 放进 <code>hvisor_boot</code> 或各 zone 可访问的存储。</li>
+</ul>
+<p><strong>Debian 12 rootfs（zone0/zone1 各一份）：</strong></p>
+<pre><code class="language-bash">cd &quot;$WORK&quot;
+sudo debootstrap --arch=arm64 --foreign bookworm rootfs-arm64 http://&lt;debian-mirror&gt;
+sudo cp /usr/bin/qemu-aarch64-static rootfs-arm64/usr/bin/
+sudo chroot rootfs-arm64 /debootstrap/debootstrap --second-stage
+# 进入 chroot 安装 systemd/openssh/python3/python3-venv/network-manager/curl 等
+</code></pre>
+<ul>
+<li>zone0 rootfs：hvisor-tool、<code>hvisor.ko</code>、zone JSON、boot 配置；不放模型；</li>
+<li>zone1 rootfs：RKNN/RKLLM runtime、Flask+gunicorn、<code>public/</code>、systemd 服务；模型放 <code>zone1_data</code>；</li>
+<li>生成 ext4：</li>
+</ul>
+<pre><code class="language-bash">sudo mkfs.ext4 -d rootfs-arm64 -L zone0_rootfs zone0_rootfs.ext4 8G
+sudo mkfs.ext4 -L zone0_data zone0_data.ext4 8G
+sudo mkfs.ext4 -d rootfs-zone1 -L zone1_rootfs zone1_rootfs.ext4 12G
+sudo mkfs.ext4 -L zone1_data zone1_data.ext4 16G
+</code></pre>
+<ul>
+<li>rootfs 最终 ro 挂载；overlay upper/work 放各自 data 盘；</li>
+<li>模型文件不要进 rootfs，放 <code>zone1_data/models/</code>。</li>
+</ul>
+<h3 id="175-amp">17.5 编译 AMP<a class="headerlink" href="#175-amp" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd &quot;$WORK&quot;
+# 参考 amp-build/README.md：RT-Thread 源码 + arm-none-eabi 工具链
+make -C amp-build
+ls -l amp-build/amp.img
+</code></pre>
+<ul>
+<li><code>amp.img</code> 是 FIT，load 地址 <code>0x07b00000</code>；U-Boot 的 <code>amp_cpus_on()</code> 读 <code>amp</code> 分区；</li>
+<li>U-Boot 必须有 <code>CONFIG_AMP</code>/<code>CONFIG_ROCKCHIP_AMP</code>；</li>
+<li>验证只看 UART5（M0）输出；rpmsg 不是本期要求。</li>
+</ul>
+<h3 id="176-android-userdata">17.6 准备 Android 系统盘与 userdata 盘<a class="headerlink" href="#176-android-userdata" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd &quot;$ANDROID_SDK&quot;
+source build/envsetup.sh
+lunch xiuos_rk3588-userdebug
+./build.sh -AUCKu -d xiuos_rk3588_new
+</code></pre>
+<ul>
+<li>当前基线 Android 13；Android 14 待 SDK；</li>
+<li>产物在 <code>out/target/product/xiuos_rk3588/</code>：<code>super.img</code>、<code>boot.img</code>、<code>recovery.img</code>、<code>dtbo.img</code>、<code>vbmeta.img</code>、<code>vendor_dlkm.img</code> 等。</li>
+</ul>
+<p><strong>系统盘（8GiB，嵌套 GPT，无 userdata）：</strong></p>
+<ul>
+<li>按 §4.3 的偏移创建 <code>zone2_android.img</code>，或从 SDK <code>parameter.txt</code>/<code>rockdev</code> 生成后再删除 userdata 分区；</li>
+<li>写入 <code>misc</code>、<code>dtbo</code>、<code>vbmeta</code>、<code>boot</code>、<code>recovery</code>、<code>backup</code>、<code>cache</code>、<code>metadata</code>、<code>frp</code>、<code>baseparameter</code>、<code>super</code>；</li>
+<li>不要放 host 的 <code>security</code>/<code>uboot</code>/<code>trust</code>；</li>
+<li>保留 <code>super</code> 后面的 free 空间。</li>
+</ul>
+<p><strong>userdata 盘（8GiB）：</strong></p>
+<pre><code class="language-bash">truncate -s 8G zone2_data.img
+sgdisk -n 1:0:0 -c 1:userdata -t 1:8300 zone2_data.img
+</code></pre>
+<ul>
+<li>Android 首次启动由 fs_mgr/vold 格式化为 f2fs；</li>
+<li>fstab 用 <code>/dev/block/vdb1</code>；recovery fstab 同步；SELinux 加 <code>userdata_block_device</code> 标签；</li>
+<li><code>/metadata</code> 留在系统盘。</li>
+</ul>
+<p><strong>hvisor-tool zone2 两个 blk：</strong></p>
+<pre><code class="language-json">{ &quot;type&quot;: &quot;blk&quot;, &quot;addr&quot;: &quot;0xffa20000&quot;, &quot;len&quot;: &quot;0x200&quot;, &quot;irq&quot;: &quot;0x67&quot;, &quot;img&quot;: &quot;zone2_android.img&quot;, &quot;status&quot;: &quot;enable&quot; }
+{ &quot;type&quot;: &quot;blk&quot;, &quot;addr&quot;: &quot;0xffa30000&quot;, &quot;len&quot;: &quot;0x200&quot;, &quot;irq&quot;: &quot;0x68&quot;, &quot;img&quot;: &quot;zone2_data.img&quot;,  &quot;status&quot;: &quot;enable&quot; }
+</code></pre>
+<ul>
+<li>地址/IRQ 只是示例，不能和 SCMI/console/net 冲突；以实际 zone JSON 为准。</li>
+</ul>
+<h3 id="177-updateimg">17.7 生成 update.img 或分区镜像<a class="headerlink" href="#177-updateimg" title="Permanent link">#</a></h3>
+<p><strong>hvisor_boot（ext4，512MiB）：</strong></p>
+<pre><code class="language-bash">mkdir -p hvisor_boot
+cp hvisor.bin boot.scr board.dtb zone0.dtb Image \
+   zone1-Image zone1-linux-npu.dtb zone2-Image zone2-android.dtb \
+   hvisor_boot/
+# hvisor-tool / zone JSON 属于 zone0 rootfs，不需要放进 hvisor_boot
+mkfs.ext4 -d hvisor_boot -L hvisor_boot hvisor_boot.ext4 512M
+</code></pre>
+<p><strong>最小 update.img</strong>（bootloader + hvisor_boot + amp）：</p>
+<pre><code class="language-bash">cd &quot;$SDK/tools/linux/Linux_Pack_Firmware/rockdev&quot;
+cat &gt; package-file &lt;&lt;'EOF'
+# NAME          IMAGE
+parameter       parameter.txt
+uboot           uboot.img
+trust           trust.img
+misc            misc.img
+hvisor_boot     hvisor_boot.ext4
+amp             amp.img
+EOF
+./mkupdate.sh
+ls -l update.img
+</code></pre>
+<ul>
+<li><code>package-file</code> 的格式/<code>mkupdate.sh</code> 参数随 SDK 版本略有差异，以 <code>rockdev/README</code> 为准；</li>
+<li>当前完整布局超过 4GiB 时，<code>update.img</code> 可能失败或不可靠；<strong>推荐只把 bootloader + hvisor_boot + amp 放进 update.img</strong>，其余分区直刷；</li>
+<li>若你的工具确认支持 &gt;4GiB，可把 <code>zone0_rootfs</code>/<code>zone1_rootfs</code> 也加进 <code>package-file</code>，但必须实测。</li>
+</ul>
+<p><strong>其余分区镜像</strong>：</p>
+<ul>
+<li><code>zone0_rootfs.ext4</code>、<code>zone0_data.ext4</code>、<code>zone1_rootfs.ext4</code>、<code>zone1_data.ext4</code>；</li>
+<li><code>zone2_android.img</code>、<code>zone2_data.img</code>；</li>
+<li><code>rootfs</code>/<code>data</code> 分区大小与 §4.2 一致。</li>
+</ul>
+<h3 id="178">17.8 烧写<a class="headerlink" href="#178" title="Permanent link">#</a></h3>
+<p><strong>进 loader/Maskrom：</strong></p>
+<pre><code class="language-bash">upgrade_tool ld                 # 列出设备
+upgrade_tool uf update.img      # 最小 update.img
+</code></pre>
+<p>或：</p>
+<pre><code class="language-bash">upgrade_tool db &lt;loader.bin&gt;
+upgrade_tool di -p parameter.txt
+</code></pre>
+<p><strong>分区直刷：</strong></p>
+<pre><code class="language-bash"># 以 by-partlabel 为例；设备名按 lsblk 替换
+sudo dd if=zone0_rootfs.ext4 of=/dev/disk/by-partlabel/zone0_rootfs bs=4M conv=fsync
+sudo dd if=zone0_data.ext4   of=/dev/disk/by-partlabel/zone0_data   bs=4M conv=fsync
+sudo dd if=zone1_rootfs.ext4 of=/dev/disk/by-partlabel/zone1_rootfs bs=4M conv=fsync
+sudo dd if=zone1_data.ext4   of=/dev/disk/by-partlabel/zone1_data   bs=4M conv=fsync
+sudo dd if=zone2_android.img of=/dev/disk/by-partlabel/zone2_android bs=4M conv=fsync
+sudo dd if=zone2_data.img    of=/dev/disk/by-partlabel/zone2_data    bs=4M conv=fsync
+sync
+</code></pre>
+<ul>
+<li>也可用 <code>upgrade_tool wl &lt;start_sector&gt; &lt;image&gt;</code> 或 <code>rkdeveloptool wl</code>；</li>
+<li>烧完执行 <code>sgdisk -p</code>/<code>lsblk -f</code> 检查 GPT 和文件系统；</li>
+<li><code>zone2_data</code> 首次由 Android 格式化，host 侧不要预格式化。</li>
+</ul>
+<h3 id="179-bootscr-5">17.9 启动：boot.scr + 5 秒打断<a class="headerlink" href="#179-bootscr-5" title="Permanent link">#</a></h3>
+<ol>
+<li>串口接 UART2，115200 8N1；上电。</li>
+<li>U-Boot 打印 <code>Hit any key to stop autoboot: 5</code>：
+   - 需要维护：5 秒内按键进 prompt；
+   - 不打断：执行 <code>bootcmd</code>，读取 <code>boot.scr</code>。</li>
+<li>默认 <code>bootcmd</code>：</li>
+</ol>
+<pre><code class="language-text">ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x43000000 boot.scr; source 0x43000000
+</code></pre>
+<ol start="4">
+<li><code>boot.scr</code> 加载并执行：</li>
+</ol>
+<pre><code class="language-text">ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x500000 hvisor.bin
+ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x400000 board.dtb
+ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x20000000 zone0.dtb
+ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x20400000 Image
+bootm 0x500000 - 0x400000
+</code></pre>
+<ol start="5">
+<li>看到 hvisor 日志、zone0 内核启动、登录提示。</li>
+<li>若没进 hvisor：
+   - 确认 <code>hvisor_boot</code> 分区号、ext4/FAT 读取；
+   - <code>printenv bootcmd</code>/<code>bootdelay</code>；
+   - 旧环境变量用 <code>env default -a; saveenv</code> 清掉。</li>
+</ol>
+<h3 id="1710-root-linux-zone">17.10 root Linux 内启动两个 zone<a class="headerlink" href="#1710-root-linux-zone" title="Permanent link">#</a></h3>
+<pre><code class="language-bash"># zone0
+insmod /lib/modules/$(uname -r)/extra/hvisor.ko
+cd /opt/hvisor
+
+# 1) 先起 virtio 后端（SCMI/blk/console/net）
+nohup ./hvisor virtio start zones-ai-android.json \
+  &gt; /var/log/hvisor-virtio.log 2&gt;&amp;1 &amp;
+
+# 2) 再起 zone1（AI Linux）
+./hvisor zone start zone1-ai.json
+
+# 3) 再起 zone2（Android）
+./hvisor zone start zone2-android.json
+
+# 4) 查看
+./hvisor zone list
+</code></pre>
+<ul>
+<li><code>zones-ai-android.json</code> 是 <code>virtio start</code> 的设备/内存配置；可以从 <code>hvisor-tool/examples/rk3588-aarch64/with_virtio_scmi/zones-npu-gpu-virtio.json</code> 改写；</li>
+<li><code>zone1-ai.json</code>/<code>zone2-android.json</code> 是各自的 <code>zone start</code> 配置，含 <code>kernel_filepath</code>、<code>dtb_filepath</code>、CPU/RAM、设备地址；</li>
+<li><code>virtio start</code> 必须先于 <code>zone start</code>；否则 zone 起来后找不到 virtio 设备；</li>
+<li>zone1 的 SCMI 配置见 §9.2；zone2 的两个 blk 见 §17.6；</li>
+<li>控制台：zone1 走 virtio-console（hvisor-tool 的 pty/log）；zone2 Android 走 Android console/serial；具体以 hvisor-tool 输出为准；</li>
+<li>停 zone：<code>./hvisor zone shutdown -id 1</code>、<code>./hvisor zone shutdown -id 2</code>。</li>
+</ul>
+<h3 id="1711-zone">17.11 三个 zone 的网络配置<a class="headerlink" href="#1711-zone" title="Permanent link">#</a></h3>
+<p><strong>拓扑：</strong></p>
+<pre><code class="language-text">PC/服务器 192.168.255.1
+        |
+   br0（zone0）192.168.255.2
+     |-- tap0 -&gt; zone1 192.168.255.3
+     `-- tap1 -&gt; zone2 192.168.255.4
+</code></pre>
+<figure class="svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" role="img" aria-label="三个 zone 的网络拓扑与地址">
+  <defs>
+    <marker id="arrow6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .t { font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+      .title { font-size: 23px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #64748b; }
+      .h { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .b { font-size: 11px; fill: #334155; }
+      .s { font-size: 10px; fill: #64748b; }
+      .c { font-size: 10px; font-family: "JetBrains Mono", Consolas, monospace; fill: #1e3a8a; }
+      .a { stroke: #64748b; stroke-width: 1.6; fill: none; marker-end: url(#arrow6); }
+      .d { stroke: #2563eb; stroke-width: 1.6; fill: none; marker-end: url(#arrow6); stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+  <rect width="1200" height="600" fill="#f8fafc"/>
+  <text x="40" y="42" class="t title">三个 zone 的网络拓扑</text>
+  <text x="40" y="66" class="t sub">PC/服务器 .1 ↔ zone0 br0 .2 ↔ tap0/tap1 ↔ zone1 .3 / zone2 .4；服务在 zone1:8080</text>
+
+  <rect x="40" y="110" width="250" height="92" rx="12" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="58" y="136" class="t h">PC / 服务器</text>
+  <text x="58" y="158" class="t c">192.168.255.1/24</text>
+  <text x="58" y="178" class="t b">SSH / 浏览器 / TFTP</text>
+
+  <rect x="370" y="100" width="430" height="112" rx="12" fill="#dbeafe" stroke="#93c5fd"/>
+  <text x="390" y="126" class="t h">zone0 · root Linux</text>
+  <text x="390" y="148" class="t c">br0 192.168.255.2/24</text>
+  <text x="390" y="168" class="t b">hvisor-tool · DHCP/NAT（可选）</text>
+  <text x="390" y="188" class="t s">成员：eth0 / tap0 / tap1</text>
+
+  <path class="a" d="M 290 156 L 370 156"/>
+  <text x="300" y="146" class="t s">eth0</text>
+
+  <rect x="330" y="260" width="220" height="46" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="346" y="279" class="t h">tap0</text>
+  <text x="346" y="296" class="t s">zone1 的 virtio-net</text>
+  <rect x="600" y="260" width="220" height="46" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="616" y="279" class="t h">tap1</text>
+  <text x="616" y="296" class="t s">zone2 的 virtio-net</text>
+
+  <path class="a" d="M 480 212 L 440 260"/>
+  <path class="a" d="M 690 212 L 710 260"/>
+  <path class="a" d="M 440 306 L 410 370"/>
+  <path class="a" d="M 710 306 L 740 370"/>
+
+  <rect x="250" y="376" width="280" height="96" rx="12" fill="#f0fdfa" stroke="#99f6e4"/>
+  <text x="268" y="402" class="t h">zone1 · AI Linux</text>
+  <text x="268" y="424" class="t c">eth0 192.168.255.3/24</text>
+  <text x="268" y="444" class="t b">Flask + gunicorn :8080</text>
+  <text x="268" y="462" class="t s">default via 192.168.255.2</text>
+
+  <rect x="610" y="376" width="280" height="96" rx="12" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="628" y="402" class="t h">zone2 · Android</text>
+  <text x="628" y="424" class="t c">eth0 192.168.255.4/24</text>
+  <text x="628" y="444" class="t b">Chrome / WebView</text>
+  <text x="628" y="462" class="t s">default via 192.168.255.2</text>
+
+  <path class="d" d="M 610 420 C 570 510, 500 500, 530 420"/>
+  <text x="470" y="520" class="t s">浏览器访问 http://192.168.255.3:8080/</text>
+
+  <rect x="40" y="542" width="1120" height="38" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="58" y="566" class="t b">关键：tap0/tap1 必须先创建并加入 br0，再执行 hvisor virtio start；zone1/zone2 使用静态 IP，默认路由指向 zone0。</text>
+</svg>
+<figcaption>图 17-1 三个 zone 的网络拓扑与地址</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th>节点</th>
+<th>IP</th>
+<th>接口</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PC/服务器</td>
+<td>192.168.255.1/24</td>
+<td>物理网口</td>
+<td>开发/SSH/浏览器</td>
+</tr>
+<tr>
+<td>zone0</td>
+<td>192.168.255.2/24</td>
+<td>br0</td>
+<td>网关、hvisor-tool</td>
+</tr>
+<tr>
+<td>zone1</td>
+<td>192.168.255.3/24</td>
+<td>eth0（virtio-net/tap0）</td>
+<td>AI/Web 服务</td>
+</tr>
+<tr>
+<td>zone2</td>
+<td>192.168.255.4/24</td>
+<td>eth0（virtio-net/tap1）</td>
+<td>Android 浏览器</td>
+</tr>
+</tbody>
+</table>
+<p><strong>zone0：先建 tap 和网桥，再启动 virtio 后端：</strong></p>
+<pre><code class="language-bash">ip tuntap add dev tap0 mode tap
+ip tuntap add dev tap1 mode tap
+ip link set tap0 up
+ip link set tap1 up
+
+ip link add br0 type bridge
+ip link set eth0 master br0
+ip link set tap0 master br0
+ip link set tap1 master br0
+ip addr add 192.168.255.2/24 dev br0
+ip link set br0 up
+</code></pre>
+<blockquote>
+<p>也可以在 NetworkManager 里建 br0 和两个 tap；关键是 tap0/tap1 要在 <code>hvisor virtio start</code> 之前存在，并且都在 br0 里。</p>
+</blockquote>
+<p><strong>zone1：</strong></p>
+<pre><code class="language-bash">ip addr add 192.168.255.3/24 dev eth0
+ip link set eth0 up
+ip route add default via 192.168.255.2
+</code></pre>
+<p><strong>zone2 Android：</strong></p>
+<pre><code class="language-bash"># Android root shell / adb shell；或系统设置里配静态 IP
+ip addr add 192.168.255.4/24 dev eth0
+ip link set eth0 up
+ip route add default via 192.168.255.2
+</code></pre>
+<p><strong>连通性检查：</strong></p>
+<pre><code class="language-bash"># zone0
+ip link show master br0          # eth0/tap0/tap1 都应在桥内
+ping -c4 192.168.255.3
+ping -c4 192.168.255.4
+# zone1 / zone2 内
+ping -c4 192.168.255.1
+ping -c4 192.168.255.2
+</code></pre>
+<ul>
+<li>没有外网需求时，可以只保留 br0 内网段；</li>
+<li>需要外网时，在 zone0 开 <code>ip_forward</code>/NAT；DNS 可用 <code>192.168.255.1</code> 或现场 DNS；</li>
+<li>服务只在 zone1 的 8080 端口，Android/PC 浏览器访问 <code>http://192.168.255.3:8080/</code>。</li>
+</ul>
+<h3 id="1712">17.12 服务使用与验证<a class="headerlink" href="#1712" title="Permanent link">#</a></h3>
+<pre><code class="language-bash"># 状态
+curl -s http://192.168.255.3:8080/api/status | python3 -m json.tool
+
+# 一问一答 + SSE 流式
+curl -N -X POST http://192.168.255.3:8080/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{&quot;question&quot;:&quot;用三句话介绍杭州。&quot;}'
+
+# 指标
+curl -s http://192.168.255.3:8080/api/metrics | python3 -m json.tool
+</code></pre>
+<ul>
+<li>浏览器：<code>http://192.168.255.3:8080/</code>；</li>
+<li>Android 浏览器同一地址；只保留当前问答，刷新即清空；</li>
+<li>参数固定在服务端：temperature 0.8 / max tokens 256 / max_context 2048 / thinking off；</li>
+<li>日志：</li>
+</ul>
+<pre><code class="language-bash"># zone1
+journalctl -u rkllm-web -f
+# zone0
+tail -f /var/log/hvisor-virtio.log
+dmesg | tail
+</code></pre>
+<ul>
+<li>停服务/停 zone：</li>
+</ul>
+<pre><code class="language-bash">systemctl stop rkllm-web
+./hvisor zone shutdown -id 2
+./hvisor zone shutdown -id 1
+</code></pre>
+<h3 id="1713">17.13 一页验收清单<a class="headerlink" href="#1713" title="Permanent link">#</a></h3>
+<ul>
+<li>[ ] SDK/工具链版本固定；hvisor/hvisor-tool ABI 一致；</li>
+<li>[ ] hvisor.bin、boot.scr、DTB、Image、zone kernel/DTB 在 hvisor_boot；</li>
+<li>[ ] GPT 分区名/偏移与 §4.2 一致；hvisor_boot ext4 可读；</li>
+<li>[ ] amp 分区/U-Boot AMP/UART5 输出；</li>
+<li>[ ] zone0/zone1 rootfs ro + data overlay；</li>
+<li>[ ] zone2 系统盘 nested GPT 无 userdata；zone2_data GPT userdata；</li>
+<li>[ ] Android fstab <code>/dev/block/vdb1</code>、SELinux、recovery fstab；</li>
+<li>[ ] <code>hvisor virtio start</code> 先于 <code>hvisor zone start</code>；</li>
+<li>[ ] zone1 SCMI dmesg 正常、NPU 可用；</li>
+<li>[ ] br0/tap0/tap1、三 zone ping；</li>
+<li>[ ] <code>/api/status</code> ready、<code>/api/chat</code> 流式、tok/s 实测；</li>
+<li>[ ] 回滚：hvisor_boot 备份、rootfs 旧版本、userdata 备份。</li>
+</ul>
+<blockquote>
+<p>目前仍为 0.1 草案：Android 14/6.1、Android guest 真板、MiniCPM4 实测 tok/s、SCMI/GPU/NPU 的板级验证都要在 SDK/硬件到位后回填。</p>
+</blockquote></article>
+    <div class="article-footer">RK3588 hvisor 多 zone 部署手册 · 0.1 草案 · 2026-11-21</div>
+  </main>
+</div>
+<script>
+document.querySelectorAll('pre').forEach((pre) => {
+  const btn = document.createElement('button');
+  btn.className = 'copy-btn';
+  btn.type = 'button';
+  btn.textContent = '复制';
+  btn.addEventListener('click', async () => {
+    const code = pre.querySelector('code');
+    try {
+      await navigator.clipboard.writeText(code ? code.innerText : pre.innerText);
+      btn.textContent = '已复制';
+      setTimeout(() => { btn.textContent = '复制'; }, 1200);
+    } catch {
+      btn.textContent = '失败';
+    }
+  });
+  pre.appendChild(btn);
+});
+</script>
+</body>
+</html>

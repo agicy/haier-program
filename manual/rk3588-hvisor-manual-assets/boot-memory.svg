@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="U-Boot 到 hvisor 的启动链与内存地址">
+  <defs>
+    <marker id="arrow3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .t { font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+      .title { font-size: 23px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #64748b; }
+      .h { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .b { font-size: 11px; fill: #334155; }
+      .s { font-size: 10px; fill: #64748b; }
+      .c { font-size: 10px; font-family: "JetBrains Mono", Consolas, monospace; fill: #1e3a8a; }
+      .a { stroke: #64748b; stroke-width: 1.5; fill: none; marker-end: url(#arrow3); }
+    </style>
+  </defs>
+  <rect width="1200" height="660" fill="#f8fafc"/>
+  <text x="40" y="42" class="t title">启动链与内存地址</text>
+  <text x="40" y="66" class="t sub">U-Boot → hvisor → zone0 → hvisor-tool → zone1/zone2；地址以当前 sysoul 方案为例</text>
+
+  <g>
+    <rect x="40" y="104" width="470" height="62" rx="10" fill="#eff6ff" stroke="#93c5fd"/>
+    <text x="58" y="128" class="t h">1. U-Boot</text>
+    <text x="58" y="150" class="t b">5s 超时；未打断则执行 bootcmd；eMMC 上读取 boot.scr</text>
+    <rect x="40" y="196" width="470" height="62" rx="10" fill="#ffffff" stroke="#d5dbe3"/>
+    <text x="58" y="220" class="t h">2. boot.scr</text>
+    <text x="58" y="242" class="t b">ext4load hvisor.bin / board DTB / zone0 DTB / Image</text>
+    <rect x="40" y="288" width="470" height="62" rx="10" fill="#ffffff" stroke="#d5dbe3"/>
+    <text x="58" y="312" class="t h">3. bootm 0x500000 - 0x400000</text>
+    <text x="58" y="334" class="t b">hvisor 启动，zone0 使用已加载的 DTB/kernel</text>
+    <rect x="40" y="380" width="470" height="62" rx="10" fill="#ffffff" stroke="#d5dbe3"/>
+    <text x="58" y="404" class="t h">4. zone0 hvisor-tool</text>
+    <text x="58" y="426" class="t b">启动 virtio-blk/console/net/SCMI，加载 zone1/zone2</text>
+    <rect x="40" y="472" width="470" height="62" rx="10" fill="#f0fdf4" stroke="#86efac"/>
+    <text x="58" y="496" class="t h">5. zone1 / zone2 / AMP</text>
+    <text x="58" y="518" class="t b">zone1 AI、zone2 Android、PMU M0 RT-Thread 并行</text>
+    <path class="a" d="M 275 166 L 275 196"/>
+    <path class="a" d="M 275 258 L 275 288"/>
+    <path class="a" d="M 275 350 L 275 380"/>
+    <path class="a" d="M 275 442 L 275 472"/>
+  </g>
+
+  <g>
+    <text x="570" y="104" class="t h">内存地址（示意，不按比例）</text>
+    <rect x="570" y="118" width="590" height="416" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="594" y="144" width="542" height="42" rx="5" fill="#dbeafe"/>
+    <text x="608" y="164" class="t b">board DTB</text><text x="980" y="164" class="t c">0x00400000</text>
+    <rect x="594" y="194" width="542" height="42" rx="5" fill="#bfdbfe"/>
+    <text x="608" y="214" class="t b">hvisor.bin</text><text x="980" y="214" class="t c">0x00500000</text>
+    <rect x="594" y="244" width="542" height="42" rx="5" fill="#e0f2fe"/>
+    <text x="608" y="264" class="t b">zone0 DTB</text><text x="980" y="264" class="t c">0x20000000</text>
+    <rect x="594" y="294" width="542" height="42" rx="5" fill="#dbeafe"/>
+    <text x="608" y="314" class="t b">zone0 kernel Image</text><text x="980" y="314" class="t c">0x20400000</text>
+    <rect x="594" y="344" width="542" height="42" rx="5" fill="#dcfce7"/>
+    <text x="608" y="364" class="t b">AMP 固件 / UART5</text><text x="980" y="364" class="t c">0x07b00000</text>
+    <rect x="594" y="394" width="542" height="42" rx="5" fill="#fef3c7"/>
+    <text x="608" y="414" class="t b">AMP RPmsg 预留</text><text x="980" y="414" class="t c">0x07c00000–0x08100000</text>
+    <rect x="594" y="444" width="542" height="42" rx="5" fill="#f1f5f9"/>
+    <text x="608" y="464" class="t b">其余 DDR / guest 内存</text><text x="980" y="464" class="t c">按 zone 配置</text>
+    <text x="594" y="510" class="t s">保留区：hvisor、zone0 kernel/DTB、AMP 固件、RPmsg；Linux/hvisor 不得覆盖 0x07b00000–0x08100000。</text>
+  </g>
+
+  <rect x="40" y="574" width="1120" height="50" rx="9" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="58" y="604" class="t b">启动排障顺序：U-Boot 5s → boot.scr 读取 → bootm 地址 → zone0 串口 → hvisor-tool → zone1/2 → AMP UART5。</text>
+</svg>

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700" role="img" aria-label="Android 系统盘与 userdata 盘布局">
+  <defs>
+    <marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .t { font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+      .title { font-size: 23px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #64748b; }
+      .h { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .b { font-size: 11px; fill: #334155; }
+      .s { font-size: 10px; fill: #64748b; }
+      .l { font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .a { stroke: #64748b; stroke-width: 1.5; fill: none; marker-end: url(#arrow2); }
+    </style>
+  </defs>
+  <rect width="1200" height="700" fill="#f8fafc"/>
+  <text x="40" y="42" class="t title">Android：8GiB 系统盘 + 8GiB userdata 盘</text>
+  <text x="40" y="66" class="t sub">vda = zone2_android（嵌套 GPT，无 userdata）；vdb = zone2_data（GPT userdata）；宽度不代表真实比例</text>
+
+  <text x="40" y="104" class="t h">vda · zone2_android（8GiB，嵌套 GPT）</text>
+  <g>
+    <rect x="40" y="118" width="130" height="86" rx="6" fill="#475569"/>
+    <text x="52" y="146" class="t l">reserved</text>
+    <text x="52" y="163" class="t s" fill="#f8fafc">16MiB</text>
+    <text x="52" y="179" class="t s" fill="#f8fafc">host bootloader 不放入 guest</text>
+    <rect x="174" y="118" width="425" height="86" rx="6" fill="#7c3aed"/>
+    <text x="190" y="146" class="t l">super</text>
+    <text x="190" y="163" class="t s" fill="#ede9fe">3112MiB（3.04GiB）</text>
+    <text x="190" y="179" class="t s" fill="#ede9fe">system / vendor / product / system_ext / odm</text>
+    <rect x="603" y="118" width="557" height="86" rx="6" fill="#e5e7eb" stroke="#cbd5e1"/>
+    <text x="626" y="146" class="t h" fill="#475569">free ≈4.04GiB</text>
+    <text x="626" y="165" class="t s">可留作 super 增长、future vendor_boot/init_boot</text>
+    <text x="626" y="183" class="t s">不含 userdata</text>
+  </g>
+
+  <g>
+    <rect x="40" y="224" width="1120" height="104" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="58" y="248" class="t h">系统盘较小分区（按 SDK 顺序；实际偏移可由分区工具生成）</text>
+    <text x="58" y="272" class="t b">misc 4MiB｜dtbo 4MiB｜vbmeta 1MiB｜boot 40MiB｜recovery 96MiB</text>
+    <text x="58" y="293" class="t b">backup 384MiB｜cache 384MiB｜metadata 16MiB｜frp 0.5MiB｜baseparameter 1MiB</text>
+    <text x="58" y="314" class="t s">metadata 保留在系统盘，供 FBE 密钥目录 /metadata/vold/metadata_encryption 使用。</text>
+  </g>
+
+  <path class="a" d="M 600 338 L 600 402"/>
+  <text x="616" y="374" class="t s">/metadata 在 vda；userdata 在 vdb</text>
+
+  <text x="40" y="430" class="t h">vdb · zone2_data（8GiB，GPT）</text>
+  <g>
+    <rect x="40" y="444" width="1120" height="92" rx="8" fill="#fed7aa" stroke="#fdba74"/>
+    <text x="62" y="474" class="t h" fill="#7c2d12">userdata · 8GiB</text>
+    <text x="62" y="496" class="t b" fill="#7c2d12">Android /data · f2fs；首次启动由 fs_mgr/vold 格式化；FBE 加密</text>
+    <text x="62" y="516" class="t s" fill="#7c2d12">fstab: /dev/block/vdb1 /data ... wait,check,fileencryption,...,keydirectory=/metadata/vold/metadata_encryption,quota,formattable,checkpoint=fs</text>
+  </g>
+
+  <g>
+    <rect x="40" y="566" width="540" height="92" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="58" y="590" class="t h">hvisor-tool zone2</text>
+    <text x="58" y="613" class="t b">blk 1：zone2_android → vda</text>
+    <text x="58" y="634" class="t b">blk 2：zone2_data → vdb</text>
+    <rect x="600" y="566" width="560" height="92" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+    <text x="618" y="590" class="t h">Android 集成约束</text>
+    <text x="618" y="613" class="t b">SELinux：/dev/block/vdb1 → userdata_block_device</text>
+    <text x="618" y="634" class="t b">recovery fstab 同步；首启/FBE/OTA 需实测</text>
+  </g>
+  <text x="40" y="684" class="t s">注意：fs_mgr 本身可接受整块裸设备；工程上仍建议使用第二块 GPT 的 userdata 分区，避免 by-name/SELinux/vold 边界问题。</text>
+</svg>
