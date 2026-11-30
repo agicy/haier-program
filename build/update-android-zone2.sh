@@ -83,8 +83,10 @@ fi
 dd if="$SUPER_IMG"                      of="$Z2" bs=1M seek=981  conv=notrunc status=none
 # Non-GKI normal boot does not use init_boot/vendor_boot; their GPT
 # partitions are intentionally left as-is.
-# zone2 misc must stay a zero BCB.
+# zone2 misc must stay a zero BCB, and metadata must start clean so a stale
+# RescueParty boot reason does not send the next boot to recovery.
 dd if=/dev/zero of="$Z2" bs=1M seek=16 count=4 conv=notrunc status=none
+dd if=/dev/zero of="$Z2" bs=1M seek=960 count=16 conv=notrunc status=none
 
 # out/final/direct/zone2_android.img is a hardlink to out/android/zone2_android.img;
 # the dd writes above update the shared inode, so no copy is needed.

@@ -206,6 +206,34 @@ def check_zone2_boot_ramdisk() -> None:
         fail("zone2 DTB PWM1 lacks pinctrl-names/pinctrl-0; backlight will defer")
 
 
+def check_android_features() -> None:
+    """Android zone2 must not advertise Bluetooth without hardware, and must
+    declare both WiFi features for system_server.  Also verify the wakelock
+    service shipped in the vendor image."""
+    vend = ROOT / "android-out/out/target/product/sysoul_x3300/vendor"
+    perms = vend / "etc/permissions"
+    if not perms.is_dir():
+        warn("Android vendor staging not found; feature check skipped")
+        return
+    bt = sorted(p.name for p in perms.glob("*bluetooth*.xml"))
+    if bt:
+        fail(f"Android vendor still declares Bluetooth: {bt}")
+    else:
+        ok("Android vendor has no Bluetooth feature XML")
+    wifi = perms / "android.hardware.wifi.direct.xml"
+    if wifi.is_file() and "android.hardware.wifi" in wifi.read_text() \
+            and "android.hardware.wifi.direct" in wifi.read_text():
+        ok("Android vendor declares both WiFi features")
+    else:
+        fail("Android vendor is missing the combined WiFi feature XML")
+    wakelock = vend / "bin/sysoul-wakelock.sh"
+    initrc = vend / "etc/init/hw/init.sysoul.rc"
+    if wakelock.is_file() and initrc.is_file():
+        ok("Android vendor ships the sysoul wakelock service")
+    else:
+        fail("Android vendor is missing the sysoul wakelock service")
+
+
 def check_zone2_display_workaround() -> None:
     """zone2 must use the fake dclk (plus root-side hvisor-dclk.service)
     because virtio-SCMI exposes no clk_hw parent for the VOP dclk."""
@@ -514,7 +542,7 @@ def check_misc_and_fstab() -> None:
         fail(f"zone2 super is not raw LP (magic {lp_magic.hex()}); "
              "fs_mgr cannot mount a sparse super")
     if any(metadata):
-        warn("zone2 metadata partition is non-zero")
+        fail("zone2 metadata partition is non-zero; clear it before first boot")
     else:
         ok("zone2 metadata is zeroed for first boot")
     if data.is_file():
@@ -682,6 +710,7 @@ def main() -> int:
     check_zone2_initrd()
     check_zone2_boot_ramdisk()
     check_zone2_display_workaround()
+    check_android_features()
     check_zone2_kernel()
     check_kernel_fit()
     check_initramfs()

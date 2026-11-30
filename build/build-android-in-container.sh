@@ -52,3 +52,17 @@ rm -f out/target/product/sysoul_x3300/vendor_boot.img \
 BUILD_ARGS="${ANDROID_BUILD_ARGS:--AKCu}"
 # shellcheck disable=SC2086
 ./build.sh $BUILD_ARGS -d rk3588-sysoul_x3300 -J"$(nproc)"
+
+# No Bluetooth hardware: the product disables BOARD_BLUETOOTH_SUPPORT, so no
+# BT feature XML may survive.  WiFi has no hardware either, but system_server
+# needs both wifi features declared together.
+PERM=out/target/product/sysoul_x3300/vendor/etc/permissions
+if ls "$PERM"/*bluetooth*.xml >/dev/null 2>&1; then
+    echo "error: Bluetooth feature XML still installed under $PERM" >&2
+    ls "$PERM"/*bluetooth*.xml >&2
+    exit 1
+fi
+if ! grep -q 'android.hardware.wifi' "$PERM/android.hardware.wifi.direct.xml" 2>/dev/null; then
+    echo "error: missing WiFi feature XML in $PERM" >&2
+    exit 1
+fi
