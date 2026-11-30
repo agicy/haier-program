@@ -21,7 +21,7 @@ CONFIGS="$HV/platform/aarch64/sysoul_x3300/configs"
 
 ZONE0_INITRD_ADDR=$((0x24000000))
 ZONE1_INITRD_ADDR=$((0x34000000))
-ZONE1_DTB_NAME="202609-sysoul_x3300_zone1-linux-npu.dtb"
+ZONE1_DTB_NAME="sysoul_x3300_zone1-linux-npu.dtb"
 
 [ -d "$TREE" ] || { echo "missing hvisor_boot tree: $TREE" >&2; exit 1; }
 mkdir -p "$OUT/hvisor-tool/rootfs-configs" "$TREE/configs"
@@ -62,6 +62,8 @@ patch_initrd "$OUT/boot/zone1-linux-npu.dtb" "$ZONE1_INITRD_ADDR" "$z1_size"
 patch_initrd "$TREE/zone1-linux-npu.dtb" "$ZONE1_INITRD_ADDR" "$z1_size"
 install -m 0644 "$OUT/boot/zone1-linux-npu.dtb" "$TREE/$ZONE1_DTB_NAME"
 patch_initrd "$TREE/$ZONE1_DTB_NAME" "$ZONE1_INITRD_ADDR" "$z1_size"
+# Drop the old date-prefixed runtime copy from earlier images.
+rm -f "$TREE/202609-sysoul_x3300_zone1-linux-npu.dtb"
 
 # zone2 Android (non-GKI): the boot.img first-stage ramdisk is loaded by
 # hvisor-tool as a single initrd.  The DTB window and the config module
@@ -111,6 +113,8 @@ debugfs -w -R "sif /opt/hvisor/hvisor.ko mode 0100644" "$ROOTFS_IMG" >/dev/null
 
 debugfs_put "$OUT/boot/zone1-initramfs.cpio.gz" /opt/hvisor/zone1-initramfs.cpio.gz
 debugfs_put "$OUT/boot/zone1-linux-npu.dtb" "/opt/hvisor/$ZONE1_DTB_NAME"
+debugfs -w -R "rm /opt/hvisor/202609-sysoul_x3300_zone1-linux-npu.dtb" \
+    "$ROOTFS_IMG" >/dev/null 2>&1 || true
 
 # zone1 uses the same no-embedded kernel Image as zone0; its initramfs is
 # external and loaded by hvisor-tool through the zone1 config modules.

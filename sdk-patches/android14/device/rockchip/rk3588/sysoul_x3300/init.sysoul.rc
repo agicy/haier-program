@@ -1,0 +1,6 @@
+# Keep the panel awake; the SettingsProvider defaults also disable screen-off.
+service sysoul-wakelock /vendor/bin/sysoul-wakelock.sh
+    class late_start
+    user root
+    group root system
+    oneshot

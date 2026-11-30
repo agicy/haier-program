@@ -45,7 +45,8 @@ device/rockchip/rk3588/sysoul_x3300/
 
 The product directory contains the non-GKI BoardConfig/product makefiles,
 fstab, recovery fstab, dtbo template, SCMI/virtio kernel fragment, WiFi/BT
-permission overrides and the SettingsProvider screen defaults.
+permission overrides, the SettingsProvider screen defaults, and the
+`sysoul-wakelock` init service/script.
 
 ## Not included
 

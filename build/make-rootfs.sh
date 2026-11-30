@@ -80,7 +80,7 @@ install -m 0644 "$OUT/boot/Image" "$S0/opt/hvisor/zone1-linux-Image"
 install -m 0644 "$OUT/boot/zone1-initramfs.cpio.gz" \
     "$S0/opt/hvisor/zone1-initramfs.cpio.gz"
 install -m 0644 "$OUT/boot/zone1-linux-npu.dtb" \
-    "$S0/opt/hvisor/202609-sysoul_x3300_zone1-linux-npu.dtb"
+    "$S0/opt/hvisor/sysoul_x3300_zone1-linux-npu.dtb"
 install -m 0644 "$OUT/boot/zone2-android.dtb" \
     "$S0/opt/hvisor/zone2-android14.dtb"
 install -m 0644 "$BOOT_TREE/zone2-android14-Image" \

@@ -67,3 +67,9 @@ PRODUCT_COPY_FILES += \
 # declared together; install them on the vendor partition.
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/permissions/android.hardware.wifi.direct.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.direct.xml
+
+# Keep the zone2 panel awake (the SettingsProvider defaults also disable
+# screen-off).  The script is a vendor prebuilt_etc so it stays executable.
+PRODUCT_PACKAGES += sysoul-wakelock.sh
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/init.sysoul.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.sysoul.rc
