@@ -616,6 +616,7 @@ def check_rootfs_services() -> None:
         ((z0, "/etc/systemd/system/multi-user.target.wants/hvisor-dclk.service"),
          "zone0 dclk service enablement"),
         ((z0, "/opt/hvisor/zone2-android14-ramdisk"), "zone0 zone2 boot ramdisk"),
+        ((z0, "/opt/hvisor/sysoul_x3300_zone1-linux-npu.dtb"), "zone1 NPU DTB"),
         ((z0, "/opt/hvisor/zone1-linux-Image"), "zone1 Linux kernel"),
         ((z1, "/opt/rkllm-web/flask_server.py"), "zone1 HTTP server"),
         ((z1, "/opt/rkllm-web/lib/librkllmrt.so"), "zone1 RKLLM runtime"),
@@ -629,6 +630,11 @@ def check_rootfs_services() -> None:
             ok(what)
         else:
             fail(f"{what} missing from rootfs")
+    old_z1_dtb = "/opt/hvisor/202609-sysoul_x3300_zone1-linux-npu.dtb"
+    if debugfs_exists(z0, old_z1_dtb):
+        fail(f"old dated zone1 DTB still present: {old_z1_dtb}")
+    else:
+        ok("rootfs has no old dated zone1 DTB")
     z1cfg = json.loads((CONFIGS / "zone1-linux-npu.json").read_text())
     if z1cfg.get("kernel_filepath") == "./zone1-linux-Image":
         ok("zone1 config uses zone1-linux-Image")
