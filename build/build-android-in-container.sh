@@ -66,3 +66,8 @@ if ! grep -q 'android.hardware.wifi' "$PERM/android.hardware.wifi.direct.xml" 2>
     echo "error: missing WiFi feature XML in $PERM" >&2
     exit 1
 fi
+if [ ! -f out/target/product/sysoul_x3300/vendor/bin/sysoul-wakelock.sh ] || \
+   [ ! -f out/target/product/sysoul_x3300/vendor/etc/init/hw/init.sysoul.rc ]; then
+    echo "error: sysoul wakelock service missing from vendor staging" >&2
+    exit 1
+fi

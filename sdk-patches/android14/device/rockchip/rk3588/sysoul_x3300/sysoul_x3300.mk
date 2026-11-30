@@ -26,9 +26,10 @@ $(call inherit-product, device/rockchip/rk3588/device.mk)
 $(call inherit-product, device/rockchip/common/device.mk)
 $(call inherit-product, frameworks/native/build/tablet-10in-xhdpi-2048-dalvik-heap.mk)
 
-DEVICE_PACKAGE_OVERLAYS += $(LOCAL_PATH)/../overlay
-# Product-specific SettingsProvider defaults (screen timeout/brightness/rotation).
+# Product-specific SettingsProvider defaults first: aapt2 gives earlier
+# overlay entries precedence over the shared rk3588 overlay below.
 DEVICE_PACKAGE_OVERLAYS += $(LOCAL_PATH)/overlay
+DEVICE_PACKAGE_OVERLAYS += $(LOCAL_PATH)/../overlay
 
 PRODUCT_CHARACTERISTICS := tablet
 
@@ -69,7 +70,7 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/permissions/android.hardware.wifi.direct.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.direct.xml
 
 # Keep the zone2 panel awake (the SettingsProvider defaults also disable
-# screen-off).  The script is a vendor prebuilt_etc so it stays executable.
-PRODUCT_PACKAGES += sysoul-wakelock.sh
+# screen-off).  The source is 0755, so PRODUCT_COPY_FILES keeps it runnable.
 PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/sysoul-wakelock.sh:$(TARGET_COPY_OUT_VENDOR)/bin/sysoul-wakelock.sh \
     $(LOCAL_PATH)/init.sysoul.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.sysoul.rc

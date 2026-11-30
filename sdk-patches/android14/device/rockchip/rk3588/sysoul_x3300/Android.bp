@@ -1,8 +1,0 @@
-prebuilt_etc {
-    name: "sysoul-wakelock.sh",
-    src: "sysoul-wakelock.sh",
-    filename: "sysoul-wakelock.sh",
-    vendor: true,
-    sub_dir: "bin",
-    mode: 0755,
-}
