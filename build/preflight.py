@@ -71,7 +71,8 @@ def debugfs_cat(img: Path, path: str) -> str:
 
 def debugfs_exists(img: Path, path: str) -> bool:
     p = run(DEBUGFS, "-R", f"stat {path}", str(img))
-    return p.returncode == 0 and "File not found" not in p.stdout
+    output = p.stdout + p.stderr
+    return p.returncode == 0 and "File not found" not in output
 
 
 def get_fs_uuid(img: Path) -> str:
