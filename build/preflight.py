@@ -181,7 +181,9 @@ def check_zone2_boot_ramdisk() -> None:
     ramdisk, which carries the first_stage_ramdisk overlay."""
     def cpio_files(path: Path) -> set[str]:
         data = path.read_bytes()
-        if data[:4] == b"\x04\x22\x4d\x18":
+        # Android boot ramdisks use the legacy LZ4 frame magic on some
+        # builds, newer ones use the standard little-endian magic.
+        if data[:4] in (b"\x04\x22\x4d\x18", b"\x02\x21\x4c\x18"):
             dec = subprocess.run(["lz4", "-dc"], input=data, capture_output=True)
         elif data[:2] == b"\x1f\x8b":
             dec = subprocess.run(["gzip", "-dc"], input=data, capture_output=True)
@@ -286,9 +288,9 @@ def check_zone2_display_workaround() -> None:
 
 
 def check_zone2_kernel() -> None:
-    # Non-GKI zone2 Image is built from kernel-6.1 with rockchip_defconfig +
-    # android-14.config + the product fragment; the virtio transports and
-    # SCMI virtio transport must be built in.
+    # hvisor-tool loads the vendor Image built from kernel-6.1 (GKI config +
+    # sysoul_x3300 fragment), not the prebuilt GKI boot.img kernel; the
+    # virtio transports and SCMI virtio transport must be built in.
     img = HB / "zone2-android14-Image"
     if not img.is_file():
         warn("zone2 Android Image not staged")
@@ -306,7 +308,6 @@ def check_zone2_kernel() -> None:
         missing = [x for x in (
             "CONFIG_DEVTMPFS=y", "CONFIG_DEVTMPFS_MOUNT=y",
             "CONFIG_ARM_SCMI_TRANSPORT_VIRTIO=y",
-            "CONFIG_ROCKCHIP_PM_DOMAINS=y",
             "# CONFIG_FIQ_DEBUGGER is not set",
         ) if x not in cfg]
         if missing:

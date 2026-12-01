@@ -59,7 +59,7 @@ program/build/fetch-inputs.sh
 # 3. hvisor + Linux + U-Boot + hvisor-tool + zone DTB
 program/build/run.sh
 
-# 4. Android 14 非 GKI 产物
+# 4. Android 14 GKI 产物
 program/build/run-android.sh
 
 # 5. zone2 Android 镜像、rootfs、hvisor_boot、deploy
