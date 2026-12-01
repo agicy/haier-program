@@ -59,6 +59,7 @@ die() { echo "make-rootfs: $*" >&2; exit 1; }
 [ -d "$PY_PAYLOAD" ] || die "missing zone1 python payload: $PY_PAYLOAD"
 [ -f "$BOOT_TREE/zone2-android14-Image" ] || die "missing zone2 Android Image; run update-android-zone2.sh first"
 [ -f "$BOOT_TREE/zone2-android14-ramdisk" ] || die "missing zone2 init ramdisk"
+[ -f "$BOOT_TREE/zone2-android14-vendor-ramdisk" ] || die "missing zone2 vendor ramdisk"
 
 mkdir -p "$WORK" "$OUT/rootfs" "$OUT/final/direct"
 
@@ -90,6 +91,8 @@ install -m 0644 "$BOOT_TREE/zone2-android14-Image" \
     "$S0/opt/hvisor/zone2-android14-Image"
 install -m 0644 "$BOOT_TREE/zone2-android14-ramdisk" \
     "$S0/opt/hvisor/zone2-android14-ramdisk"
+install -m 0644 "$BOOT_TREE/zone2-android14-vendor-ramdisk" \
+    "$S0/opt/hvisor/zone2-android14-vendor-ramdisk"
 for cfg in zone1-linux-npu.json zone2-android.json zones-npu-android.json; do
     install -m 0644 "$CONFIGS/$cfg" "$S0/opt/hvisor/configs/$cfg"
 done

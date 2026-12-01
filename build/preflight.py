@@ -149,6 +149,7 @@ def check_rootfs_uuid() -> None:
 
 def check_zone2_initrd() -> None:
     ramdisk = HB / "zone2-android14-ramdisk"
+    vendor = OUT / "android" / "vendor_boot-unpacked" / "vendor_ramdisk00"
     dtb = BOOT / "zone2-android.dtb"
     if not ramdisk.is_file() or not dtb.is_file():
         fail("zone2 ramdisk or DTB missing")
@@ -163,42 +164,75 @@ def check_zone2_initrd() -> None:
         return int(x.strip().split()[-1], 16)
     size = num(end.group(1)) - num(start.group(1))
     actual = ramdisk.stat().st_size
-    if size == actual:
-        ok(f"zone2 initrd window matches non-GKI boot ramdisk size {actual}")
+    if vendor.is_file():
+        v = vendor.stat().st_size
+        aligned = (v + 511) // 512 * 512
+        expected = aligned + actual
+        if size == expected:
+            ok(f"zone2 initrd window matches vendor({aligned:#x}) + init({actual})")
+        else:
+            fail(f"zone2 initrd window {size:#x} != vendor+init {expected:#x}")
     else:
-        fail(f"zone2 initrd window {size} != boot ramdisk {actual}")
+        fail("zone2 vendor ramdisk is missing")
 
 
 def check_zone2_boot_ramdisk() -> None:
-    """Non-GKI zone2 boots from boot.img's single first-stage ramdisk.
-    Verify that the ramdisk carries the root fstab and init, and that the
-    zone2 DTB no longer asks init to switch to /first_stage_ramdisk."""
-    rd = OUT / "android" / "boot-unpacked" / "ramdisk"
-    if not rd.is_file():
-        fail("zone2 non-GKI boot ramdisk is missing")
-        return
-    data = rd.read_bytes()
-    if data[:2] == b"\x1f\x8b":
-        dec = subprocess.run(["gzip", "-dc"], input=data, capture_output=True)
-    elif data[:4] == b"\x04\x22\x4d\x18":
-        dec = subprocess.run(["lz4", "-dc"], input=data, capture_output=True)
-    else:
-        dec = subprocess.CompletedProcess([], 0, data, b"")
-    if dec.returncode != 0:
-        fail("cannot decompress zone2 boot ramdisk")
-        return
-    lst = subprocess.run(["cpio", "-it"], input=dec.stdout, capture_output=True)
-    files = set(lst.stdout.decode(errors="replace").splitlines())
-    for required in ("init", "fstab.rk30board"):
-        if required in files:
-            ok(f"zone2 boot ramdisk has {required}")
+    """GKI zone2 uses init_boot's generic ramdisk plus vendor_boot's vendor
+    ramdisk, which carries the first_stage_ramdisk overlay."""
+    def cpio_files(path: Path) -> set[str]:
+        data = path.read_bytes()
+        if data[:4] == b"\x04\x22\x4d\x18":
+            dec = subprocess.run(["lz4", "-dc"], input=data, capture_output=True)
+        elif data[:2] == b"\x1f\x8b":
+            dec = subprocess.run(["gzip", "-dc"], input=data, capture_output=True)
         else:
-            fail(f"zone2 boot ramdisk lacks {required}")
-    dts = decompile(BOOT / "zone2-android.dtb")
-    if "androidboot.force_normal_boot=1" in dts:
-        fail("zone2 DTB still sets force_normal_boot=1 for the non-GKI ramdisk")
+            dec = subprocess.CompletedProcess([], 0, data, b"")
+        if dec.returncode != 0:
+            return set()
+        lst = subprocess.run(["cpio", "-it"], input=dec.stdout, capture_output=True)
+        return set(lst.stdout.decode(errors="replace").splitlines())
+
+    init_rd = OUT / "android" / "init_boot-unpacked" / "ramdisk"
+    vend_rd = OUT / "android" / "vendor_boot-unpacked" / "vendor_ramdisk00"
+    if not init_rd.is_file() or not vend_rd.is_file():
+        fail("zone2 GKI init/vendor ramdisk missing")
+        return
+    init_files = cpio_files(init_rd)
+    if "init" in init_files:
+        ok("zone2 init_boot ramdisk has init")
     else:
-        ok("zone2 DTB uses the non-GKI first-stage ramdisk directly")
+        fail("zone2 init_boot ramdisk lacks init")
+    vend_files = cpio_files(vend_rd)
+    fstab = "first_stage_ramdisk/fstab.rk30board"
+    if fstab in vend_files:
+        ok(f"zone2 vendor ramdisk has {fstab}")
+    else:
+        fail(f"zone2 vendor ramdisk lacks {fstab}")
+    vend_data = vend_rd.read_bytes()
+    dec = subprocess.run(["lz4", "-dc"], input=vend_data, capture_output=True)
+    ml = subprocess.run(["cpio", "-i", "--to-stdout", "lib/modules/modules.load"],
+                        input=dec.stdout, capture_output=True)
+    mods = [x.strip() for x in ml.stdout.decode(errors="replace").splitlines() if x.strip()]
+    if not mods:
+        fail("zone2 vendor ramdisk has no lib/modules/modules.load")
+    else:
+        missing = [m for m in mods if f"lib/modules/{m}" not in vend_files]
+        if missing:
+            fail(f"zone2 vendor ramdisk modules.load names missing files: {missing[:6]}")
+        else:
+            ok(f"zone2 vendor ramdisk modules.load files present ({len(mods)} modules)")
+        forbidden = {"rk_vcodec.ko", "cpufreq-dt.ko", "timer-rockchip.ko",
+                     "rga3.ko", "phy-rockchip-inno-usb2.ko"}
+        bad = sorted(forbidden & set(mods))
+        if bad:
+            fail(f"zone2 vendor ramdisk loads problematic modules: {bad}")
+        else:
+            ok("zone2 vendor ramdisk excludes zone2-problematic modules")
+    dts = decompile(BOOT / "zone2-android.dtb")
+    if "androidboot.force_normal_boot=1" not in dts:
+        fail("zone2 GKI DTB lacks force_normal_boot=1")
+    else:
+        ok("zone2 GKI DTB switches to /first_stage_ramdisk")
     pwm = re.search(r"pwm@fd8b0010\s*\{(.*?)\n\t\};", dts, re.S)
     if pwm and 'pinctrl-names = "active"' in pwm.group(1) \
             and "pinctrl-0 = <" in pwm.group(1):
@@ -344,11 +378,14 @@ def check_initramfs() -> None:
         by_path = {
             x.get("filepath"): int(x.get("load_paddr", "0"), 16) for x in mods
         }
+        vend = HB / "zone2-android14-vendor-ramdisk"
+        aligned = ((vend.stat().st_size + 511) // 512 * 512) if vend.is_file() else 0
         if (
-            len(mods) == 1
-            and by_path.get("./zone2-android14-ramdisk") == 0x5B000000
+            by_path.get("./zone2-android14-vendor-ramdisk") == 0x5B000000
+            and aligned
+            and by_path.get("./zone2-android14-ramdisk") == 0x5B000000 + aligned
         ):
-            ok("zone2 config loads the non-GKI boot ramdisk via hvisor-tool")
+            ok("zone2 config loads vendor/init ramdisks via hvisor-tool modules")
         else:
             fail(f"zone2 module load addresses wrong: {by_path}")
 
@@ -472,23 +509,33 @@ def check_kernel_fit() -> None:
     z2 = cfg("zone2-android.json")
     z2img = HB / "zone2-android14-Image"
     z2_mods = {m.get("name"): m.get("load_paddr") for m in z2.get("modules", [])}
-    if z2img.is_file() and z2_mods.get("ramdisk"):
+    if z2img.is_file() and z2_mods.get("vendor_ramdisk"):
         zsize = z2img.stat().st_size
         start = int(z2["kernel_load_paddr"], 16)
-        rd = int(z2_mods["ramdisk"], 16)
-        if start + zsize <= rd:
-            ok(f"zone2 Image {start:#x}..{start+zsize:#x} below boot ramdisk {rd:#x} "
-               f"({rd-start-zsize} bytes free)")
+        vendor = int(z2_mods["vendor_ramdisk"], 16)
+        if start + zsize <= vendor:
+            ok(f"zone2 Image {start:#x}..{start+zsize:#x} below vendor ramdisk {vendor:#x} "
+               f"({vendor-start-zsize} bytes free)")
         else:
-            fail(f"zone2 Image {start:#x}..{start+zsize:#x} overlaps boot ramdisk {rd:#x}")
-        rd_file = HB / "zone2-android14-ramdisk"
-        rd_size = rd_file.stat().st_size if rd_file.is_file() else 0
-        end = rd + rd_size
+            fail(f"zone2 Image {start:#x}..{start+zsize:#x} overlaps vendor ramdisk {vendor:#x}")
+    if z2img.is_file() and z2_mods.get("vendor_ramdisk") and z2_mods.get("ramdisk"):
+        vendor = int(z2_mods["vendor_ramdisk"], 16)
+        init = int(z2_mods["ramdisk"], 16)
+        vend_file = HB / "zone2-android14-vendor-ramdisk"
+        vend_size = vend_file.stat().st_size if vend_file.is_file() else 0
+        aligned = (vend_size + 511) // 512 * 512
+        init_file = HB / "zone2-android14-ramdisk"
+        init_size = init_file.stat().st_size if init_file.is_file() else 0
+        if init != vendor + aligned:
+            fail(f"zone2 init ramdisk load {init:#x} != vendor end {vendor+aligned:#x}")
+        else:
+            ok(f"zone2 init ramdisk starts at aligned vendor end {init:#x}")
+        end = init + init_size
         ram_end = 0x58000000 + 0x80000000
         if end <= ram_end:
-            ok(f"zone2 boot ramdisk ends {end:#x} below RAM end {ram_end:#x}")
+            ok(f"zone2 ramdisks end {end:#x} below RAM end {ram_end:#x}")
         else:
-            fail(f"zone2 boot ramdisk ends {end:#x} beyond RAM end {ram_end:#x}")
+            fail(f"zone2 ramdisks end {end:#x} beyond RAM end {ram_end:#x}")
     # zone1 initramfs must stay inside the 0x30000000 RAM window.
     if z1_init:
         init = int(z1_init, 16)
@@ -616,7 +663,8 @@ def check_rootfs_services() -> None:
         ((z0, "/etc/systemd/system/hvisor-dclk.service"), "zone0 dclk service"),
         ((z0, "/etc/systemd/system/multi-user.target.wants/hvisor-dclk.service"),
          "zone0 dclk service enablement"),
-        ((z0, "/opt/hvisor/zone2-android14-ramdisk"), "zone0 zone2 boot ramdisk"),
+        ((z0, "/opt/hvisor/zone2-android14-ramdisk"), "zone0 zone2 init ramdisk"),
+        ((z0, "/opt/hvisor/zone2-android14-vendor-ramdisk"), "zone0 zone2 vendor ramdisk"),
         ((z0, "/opt/hvisor/sysoul_x3300_zone1-linux-npu.dtb"), "zone1 NPU DTB"),
         ((z0, "/opt/hvisor/zone1-linux-Image"), "zone1 Linux kernel"),
         ((z1, "/opt/rkllm-web/flask_server.py"), "zone1 HTTP server"),
@@ -730,10 +778,11 @@ def main() -> int:
     # Known missing pieces are warnings, not pass/fail: do not hide them.
     if not (FINAL / "Image" / "trust.img").is_file():
         warn("trust.img is not in the host boot material; fresh-eMMC BL31/OP-TEE path unverified")
-    if not (HB / "zone2-android14-ramdisk").is_file():
-        fail("zone2 non-GKI boot ramdisk missing from hvisor_boot tree")
-    else:
-        ok("zone2 non-GKI boot ramdisk staged")
+    for name in ("zone2-android14-ramdisk", "zone2-android14-vendor-ramdisk"):
+        if not (HB / name).is_file():
+            fail(f"{name} missing from hvisor_boot tree")
+        else:
+            ok(f"{name} staged")
     print("PREFLIGHT: %d passed, %d warnings, %d failures" % (len(passed), len(warnings), len(failures)))
     for x in passed:
         print("  OK   ", x)

@@ -103,17 +103,19 @@ out/hvisor_boot.ext4         512 MiB
 unit 写入 base 镜像，base 自身保留原来的属主；整个过程不需要 root。
 `make-hvisor-boot.sh` 会再刷新 zone1 initramfs/DTB 的 initrd 窗口。
 
-Android zone2 现在使用**非 GKI** 构建：`BOARD_BUILD_GKI=false`，kernel 配置为
-`rockchip_defconfig + android-14.config + sysoul_x3300.config`，virtio/SCMI 等
-驱动 built-in。`boot.img` 只有一个 first-stage ramdisk（静态 `/init` +
-根目录 `fstab.rk30board`），没有 init_boot/vendor_boot 拆分。
+Android zone2 使用 **GKI split boot**：`BOARD_BUILD_GKI=true`，header v4，
+`boot.img`（GKI kernel）+ `init_boot.img`（generic ramdisk）+
+`vendor_boot.img`（vendor ramdisk，包含 `first_stage_ramdisk/fstab` 和
+vendor modules）。非 A/B 由 `BoardConfig.mk` 的 `AB_OTA_*` 覆盖保持单 slot。
 
-`update-android-zone2.sh` 解包 `boot.img`，把 kernel 写成
-`out/hvisor_boot-tree/zone2-android14-Image`、把 ramdisk 写成
-`zone2-android14-ramdisk`，zone2 config 只有一个 module，加载地址
-`0x5b000000`；同时同步到 zone0 rootfs 的 `/opt/hvisor/`。preflight 会检查
-Image 里的 virtio/SCMI 配置、单 ramdisk 窗口、ramdisk 里的 `init`/`fstab`，
-以及 fake dclk 节点。
+`update-android-zone2.sh` 分别解包三个镜像：kernel 写成
+`zone2-android14-Image`，init_boot ramdisk 写成
+`zone2-android14-ramdisk`，vendor_boot ramdisk 写成
+`zone2-android14-vendor-ramdisk`；zone2 config 有两个 module（vendor 在前，
+init 紧随其后的 512 字节对齐地址），并写入嵌套 GPT 的 boot/init_boot/
+vendor_boot/super。preflight 会检查 vendor ramdisk 的
+`first_stage_ramdisk/fstab`、modules.load 文件完整性、init ramdisk 的
+`init`、DTB 的 `force_normal_boot=1`、双 ramdisk 窗口以及 fake dclk 节点。
 
 zone0 启动时由 `zone0-net.service` 建 bridge/tap，`hvisor-virtio.service`
 启动 virtio backend；`wait-virtio-ready.sh` 等 virtio 设备就绪，并按

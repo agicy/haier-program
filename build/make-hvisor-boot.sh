@@ -65,17 +65,18 @@ patch_initrd "$TREE/$ZONE1_DTB_NAME" "$ZONE1_INITRD_ADDR" "$z1_size"
 # Drop the old date-prefixed runtime copy from earlier images.
 rm -f "$TREE/202609-sysoul_x3300_zone1-linux-npu.dtb"
 
-# zone2 Android (non-GKI): the boot.img first-stage ramdisk is loaded by
-# hvisor-tool as a single initrd.  The DTB window and the config module
-# address must follow the actual ramdisk size.
+# zone2 Android (GKI): hvisor-tool loads the vendor ramdisk first, then the
+# init_boot generic ramdisk immediately after the 512-byte aligned vendor
+# ramdisk.  The DTB window must cover both.
+z2_vendor_size=$(stat -c '%s' "$TREE/zone2-android14-vendor-ramdisk")
 z2_init_size=$(stat -c '%s' "$TREE/zone2-android14-ramdisk")
+z2_vendor_aligned=$(( (z2_vendor_size + 511) / 512 * 512 ))
 z2_start=$((0x5b000000))
-z2_init_addr=$(printf '0x%x' "$z2_start")
-z2_size=$z2_init_size
+z2_init_addr=$(printf '0x%x' $((z2_start + z2_vendor_aligned)))
+z2_size=$((z2_vendor_aligned + z2_init_size))
 patch_initrd "$OUT/boot/zone2-android.dtb" "$z2_start" "$z2_size"
 patch_initrd "$TREE/zone2-android.dtb" "$z2_start" "$z2_size"
 patch_initrd "$TREE/zone2-android14.dtb" "$z2_start" "$z2_size"
-rm -f "$TREE/zone2-android14-vendor-ramdisk"
 
 patch_zone2_cfg() {
     python3 - "$1" "$z2_init_addr" <<'PY'

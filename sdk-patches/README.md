@@ -43,10 +43,10 @@ kernel-6.1/kernel/configs/sysoul_x3300.config
 device/rockchip/rk3588/sysoul_x3300/
 ```
 
-The product directory contains the non-GKI BoardConfig/product makefiles,
-fstab, recovery fstab, dtbo template, SCMI/virtio kernel fragment, WiFi/BT
-permission overrides, the SettingsProvider screen defaults, and the
-`sysoul-wakelock` init service/script.
+The product directory contains the GKI BoardConfig/product makefiles (with
+non-A/B overrides), fstab, recovery fstab, dtbo template, SCMI/virtio kernel
+fragment, WiFi/BT permission overrides, the SettingsProvider screen defaults,
+and the `sysoul-wakelock` init service/script.
 
 ## Not included
 

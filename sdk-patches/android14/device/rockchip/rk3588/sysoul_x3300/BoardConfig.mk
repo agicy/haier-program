@@ -14,10 +14,9 @@
 # limitations under the License.
 #
 BUILD_WITH_GO_OPT := false
-# Non-GKI: build the board kernel from rockchip_defconfig + android-14.config
-# with the zone2 drivers built in (header v2, single boot ramdisk, no
-# init_boot/vendor_boot split).
-BOARD_BUILD_GKI := false
+# GKI: use the Rockchip reference split boot (boot.img + init_boot.img +
+# vendor_boot.img) and the GKI module lists under program/build.
+BOARD_BUILD_GKI := true
 
 BOARD_GRAVITY_SENSOR_SUPPORT := true
 BOARD_COMPASS_SENSOR_SUPPORT := true
@@ -34,9 +33,14 @@ include device/rockchip/rk3588/BoardConfig.mk
 
 # Override after the rk3588 parent BoardConfig, otherwise fe2e0000.mmc wins.
 PRODUCT_BOOT_DEVICE := vda
-# Single-slot zone2 Android: non-GKI defaults to non-A/B, keep it explicit.
+# Single-slot zone2 Android.  common/BoardConfig.mk forces A/B when
+# BOARD_BUILD_GKI=true and includes BoardConfig_AB.mk, so override both the
+# image flags and the AB_OTA variables after that include.
 BOARD_USES_AB_IMAGE := false
 BOARD_ROCKCHIP_VIRTUAL_AB_ENABLE := false
+BOARD_ROCKCHIP_VIRTUAL_AB_COMPRESSION := false
+AB_OTA_UPDATER := false
+AB_OTA_PARTITIONS :=
 TARGET_RECOVERY_FSTAB := device/rockchip/rk3588/sysoul_x3300/recovery.fstab
 
 # sysoul_x3300 uses virtio-net only; no WiFi/BT hardware in this product.
