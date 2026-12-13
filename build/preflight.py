@@ -243,6 +243,99 @@ def check_zone2_boot_ramdisk() -> None:
         fail("zone2 DTB PWM1 lacks pinctrl-names/pinctrl-0; backlight will defer")
 
 
+def check_zone2_super_layout() -> None:
+    """Validate the raw LP super against the first-stage fstab.
+
+    AOSP's block-device layout reserves 4 KiB at the start of super:
+      +0x0000 reserved (zero)
+      +0x1000 primary geometry ("gDla")
+      +0x2000 backup geometry
+      +0x3000 metadata slot 0
+    A sparse super.img therefore must be converted with simg2img before it is
+    written to the partition.  The logical partition names must match the
+    non-A/B entries in the new vendor_boot first-stage fstab; mixing an old
+    A/B boot with this non-A/B super cannot work.
+    """
+    raw = OUT / "android" / "super.raw.img"
+    vend = OUT / "android" / "vendor_boot-unpacked" / "vendor_ramdisk00"
+    if not raw.is_file():
+        fail("zone2 raw super missing (simg2img was not run?)")
+        return
+    with raw.open("rb") as f:
+        f.seek(0x1000)
+        geom = f.read(4)
+        f.seek(0x2000)
+        backup = f.read(4)
+        f.seek(0x3000)
+        meta = f.read(4)
+    if geom == b"gDla" and backup == b"gDla" and meta == b"0PLA":
+        ok("zone2 super uses AOSP block layout (geometry +0x1000, metadata +0x3000)")
+    else:
+        fail("zone2 super is not in AOSP block layout "
+             f"(geometry={geom.hex()}, backup={backup.hex()}, metadata={meta.hex()})")
+
+    lpdump = ROOT / "android-out/out/host/linux-x86/bin/lpdump"
+    names: set[str] = set()
+    if lpdump.is_file():
+        p = run(str(lpdump), str(raw))
+        if p.returncode == 0:
+            names = set(re.findall(r"^\s+Name:\s+(\S+)$", p.stdout, re.M))
+            if names:
+                ok(f"lpdump parses zone2 super ({len(names)} logical partitions)")
+            else:
+                fail("lpdump produced no logical partitions")
+            ab_names = sorted(n for n in names if n.endswith(("_a", "_b")))
+            if ab_names:
+                fail(f"zone2 super still has A/B partition names: {ab_names[:6]}")
+            else:
+                ok("zone2 super logical partitions are non-A/B")
+        else:
+            fail(f"lpdump cannot parse zone2 super: {p.stderr.strip()[:160]}")
+    else:
+        warn("lpdump missing; cannot parse zone2 super metadata")
+
+    if not vend.is_file():
+        fail("zone2 vendor ramdisk missing for fstab/super consistency check")
+        return
+    data = vend.read_bytes()
+    if data[:4] in (b"\x04\x22\x4d\x18", b"\x02\x21\x4c\x18"):
+        dec = subprocess.run(["lz4", "-dc"], input=data, capture_output=True)
+    elif data[:2] == b"\x1f\x8b":
+        dec = subprocess.run(["gzip", "-dc"], input=data, capture_output=True)
+    else:
+        dec = subprocess.CompletedProcess([], 0, data, b"")
+    if dec.returncode != 0:
+        fail("cannot decompress zone2 vendor ramdisk for fstab check")
+        return
+    fstab_p = subprocess.run(
+        ["cpio", "-i", "--to-stdout", "first_stage_ramdisk/fstab.rk30board"],
+        input=dec.stdout, capture_output=True)
+    fstab = fstab_p.stdout.decode(errors="replace")
+    if not fstab:
+        fail("zone2 vendor fstab empty/unreadable")
+        return
+    if "slotselect" in fstab:
+        fail("zone2 vendor fstab uses slotselect but super is non-A/B")
+    else:
+        ok("zone2 vendor fstab has no slotselect")
+    logical = []
+    for line in fstab.splitlines():
+        cols = line.split()
+        if len(cols) >= 5 and "logical" in cols[4]:
+            logical.append(cols[0])
+    ab_logical = [x for x in logical if x.endswith(("_a", "_b"))]
+    if ab_logical:
+        fail(f"zone2 vendor fstab references A/B logical names: {ab_logical[:6]}")
+    else:
+        ok(f"zone2 vendor fstab logical names are non-A/B ({len(logical)} entries)")
+    if names:
+        missing = sorted(set(logical) - names)
+        if missing:
+            fail(f"zone2 fstab references missing logical partitions: {missing}")
+        else:
+            ok("zone2 vendor fstab logical partitions exist in super")
+
+
 def check_android_features() -> None:
     """Android zone2 must not advertise Bluetooth without hardware, and must
     declare both WiFi features for system_server.  Also verify the wakelock
@@ -389,6 +482,58 @@ def check_initramfs() -> None:
             ok("zone2 config loads vendor/init ramdisks via hvisor-tool modules")
         else:
             fail(f"zone2 module load addresses wrong: {by_path}")
+
+
+def check_zone2_boot_devices() -> None:
+    """Android only creates /dev/block/by-name/* for boot devices.
+
+    virtio-mmio platform devices are named "<reg>.<node>" by Linux, e.g.
+    0xffa70000 -> "ffa70000.virtio_mmio".  androidboot.boot_devices must use
+    those names; "vda" leaves /dev/block/by-name/super absent and first-stage
+    init reboots to the bootloader before super is read.
+    """
+    dtb = BOOT / "zone2-android.dtb"
+    cfg = CONFIGS / "zones-npu-android.json"
+    if not dtb.is_file() or not cfg.is_file():
+        fail("zone2 DTB/config missing for boot_devices check")
+        return
+    dts = decompile(dtb)
+    m = re.search(r'bootargs\s*=\s*"([^"]+)"', dts)
+    bm = re.search(r"androidboot\.boot_devices=([^\s\"]+)", m.group(1)) if m else None
+    if not bm:
+        fail("zone2 DTB bootargs has no androidboot.boot_devices")
+        return
+    got = {x for x in bm.group(1).split(",") if x}
+    data = json.loads(cfg.read_text())
+    zone2 = next((z for z in data.get("zones", []) if z.get("id") == 2), None)
+    if not zone2:
+        fail("zone2 config has no zone id 2")
+        return
+    addrs = {int(d["addr"], 16) for d in zone2.get("devices", [])
+             if d.get("type") == "blk"}
+    if not addrs:
+        fail("zone2 config has no blk devices")
+        return
+    expected = {f"{addr:x}.virtio_mmio" for addr in addrs}
+    nodes = set(virtio_irqs(dts))
+    missing_nodes = sorted(addrs - nodes)
+    if missing_nodes:
+        fail(f"zone2 DTB lacks virtio-mmio nodes for {missing_nodes}")
+    if expected <= got and not (got & {"vda", "vdb"}):
+        ok(f"zone2 boot_devices use virtio-mmio platform names: {sorted(got)}")
+    else:
+        fail(f"zone2 boot_devices {sorted(got)} do not match {sorted(expected)}; "
+             "first-stage cannot create /dev/block/by-name/super")
+
+    bc = ROOT / "android14_sdk/device/rockchip/rk3588/sysoul_x3300/BoardConfig.mk"
+    if bc.is_file():
+        bm = re.search(r"^PRODUCT_BOOT_DEVICE\s*:=\s*(\S+)", bc.read_text(), re.M)
+        if bm:
+            prod = {x for x in bm.group(1).split(",") if x}
+            if prod == expected:
+                ok("Android PRODUCT_BOOT_DEVICE matches zone2 virtio-mmio names")
+            else:
+                fail(f"Android PRODUCT_BOOT_DEVICE {sorted(prod)} != {sorted(expected)}")
 
 
 def virtio_irqs(dts: str) -> dict[int, int]:
@@ -695,6 +840,18 @@ def check_rootfs_services() -> None:
         ok("start-zones.sh uses idempotent zone list/start")
     else:
         warn("start-zones.sh is not the idempotent zone list/start variant")
+    for img, label in ((z0, "zone0"), (z1, "zone1")):
+        if debugfs_exists(img, "/.resized"):
+            ok(f"{label} rootfs has /.resized marker")
+        else:
+            fail(f"{label} rootfs lacks /.resized marker; "
+                 "resize-all.service would resize the read-only overlay lower")
+        rockchip = debugfs_cat(img, "/etc/init.d/rockchip.sh")
+        if re.search(r"^[ \t]*shutdown[ \t]+-r[ \t]+now", rockchip, re.M):
+            fail(f"{label} rockchip.sh still reboots on first boot; "
+                 "hvisor does not supervise a zone reset")
+        else:
+            ok(f"{label} rockchip.sh does not reset the zone on first boot")
 
 
 def check_kernel_module() -> None:
@@ -765,6 +922,8 @@ def main() -> int:
     check_rootfs_uuid()
     check_zone2_initrd()
     check_zone2_boot_ramdisk()
+    check_zone2_boot_devices()
+    check_zone2_super_layout()
     check_zone2_display_workaround()
     check_android_features()
     check_zone2_kernel()

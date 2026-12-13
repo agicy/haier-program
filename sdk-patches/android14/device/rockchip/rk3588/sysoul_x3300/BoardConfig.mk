@@ -32,7 +32,10 @@ BOARD_HS_ETHERNET := true
 include device/rockchip/rk3588/BoardConfig.mk
 
 # Override after the rk3588 parent BoardConfig, otherwise fe2e0000.mmc wins.
-PRODUCT_BOOT_DEVICE := vda
+# hvisor exposes zone2 storage as virtio-mmio.  Android's DeviceHandler creates
+# /dev/block/by-name/* only for devices named in androidboot.boot_devices, and
+# Linux names these platform devices <reg>.<node>, not vda/vdb.
+PRODUCT_BOOT_DEVICE := ffa70000.virtio_mmio,ffa90000.virtio_mmio
 # Single-slot zone2 Android.  common/BoardConfig.mk forces A/B when
 # BOARD_BUILD_GKI=true and includes BoardConfig_AB.mk, so override both the
 # image flags and the AB_OTA variables after that include.

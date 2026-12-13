@@ -103,6 +103,12 @@ out/hvisor_boot.ext4         512 MiB
 unit 写入 base 镜像，base 自身保留原来的属主；整个过程不需要 root。
 `make-hvisor-boot.sh` 会再刷新 zone1 initramfs/DTB 的 initrd 窗口。
 
+`patch-rootfs-firstboot.sh` 在镜像里做两处 zone 化处理：去掉 Rockchip
+Debian 首次启动脚本末尾的 `shutdown -r now`（zone1 没有监管进程，重启会
+让 zone 停在首次启动），并写入 `/.resized` 防止 `resize-all.service` 在
+overlay lower 只读挂载时对根文件系统做在线 resize。首次启动仍会安装
+GPU/NPU 用户态包，但会在同一次启动内完成。
+
 Android zone2 使用 **GKI split boot**：`BOARD_BUILD_GKI=true`，header v4，
 `boot.img`（GKI kernel）+ `init_boot.img`（generic ramdisk）+
 `vendor_boot.img`（vendor ramdisk，包含 `first_stage_ramdisk/fstab` 和
@@ -116,6 +122,19 @@ init 紧随其后的 512 字节对齐地址），并写入嵌套 GPT 的 boot/in
 vendor_boot/super。preflight 会检查 vendor ramdisk 的
 `first_stage_ramdisk/fstab`、modules.load 文件完整性、init ramdisk 的
 `init`、DTB 的 `force_normal_boot=1`、双 ramdisk 窗口以及 fake dclk 节点。
+
+非 A/B 的 super 必须按 AOSP 块设备布局落盘：`super.img` 是 sparse 文件，
+写入分区前先 `simg2img`；解 sparse 后 `+0x1000` 是 primary geometry，
+`+0x3000` 是 metadata slot 0。preflight 用 `lpdump` 解析 raw super，并校验
+逻辑分区名与新的 vendor_boot fstab 一致（无 `slotselect`、无 `_a/_b`）。
+不能把旧 A/B boot 与新 non-A/B super 混用。
+
+zone2 的 virtio-blk 设备名是平台名，不是 `vda`。DTB 必须写
+`androidboot.boot_devices=ffa70000.virtio_mmio,ffa90000.virtio_mmio`；
+`PRODUCT_BOOT_DEVICE` 也保持同一组值。Android first-stage 只为 boot device
+创建 `/dev/block/by-name/*`，写成 `vda` 会让 `/dev/block/by-name/super`
+不存在，init 在读取 super 之前就 `reboot --bootloader`。preflight 会校验
+DTB、zone2 config 的 blk 地址和 BoardConfig 三者一致。
 
 zone0 启动时由 `zone0-net.service` 建 bridge/tap，`hvisor-virtio.service`
 启动 virtio backend；`wait-virtio-ready.sh` 等 virtio 设备就绪，并按

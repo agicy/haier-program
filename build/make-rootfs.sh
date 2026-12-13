@@ -165,6 +165,10 @@ python3 "$OVERLAY" --image "$Z1" --source "$S1/usr/local/bin" \
     "$PROG/build/services/clkset.c"
 ROOTFS_IMG="$Z0" ZONE1_ROOTFS_IMG="$Z1" \
     "$PROG/build/setup-zone-services.sh"
+# The Debian vendor first-boot path installs the GPU/NPU userspace and then
+# reboots.  A non-root hvisor zone has no supervisor to restart it, so keep
+# the first boot in place and mark the rootfs already resized.
+"$PROG/build/patch-rootfs-firstboot.sh" "$Z0" "$Z1"
 ROOTFS_IMG="$Z0" "$PROG/build/make-hvisor-boot.sh"
 
 # Keep the final direct images in sync with the newly built rootfs.

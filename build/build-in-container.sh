@@ -29,7 +29,7 @@ fi
 cd "$HV"
 # cJSON is already present in the workspace image; only fetch submodules
 # when it is actually missing (the build may be offline).
-if [ ! -d "$HV/hvisor-tool/cJSON" ]; then
+if [ ! -d "$HV/hvisor-tool/common/third_party/cJSON" ]; then
     git submodule update --init --recursive
 fi
 # hvisor platform.mk expects target/ under the source tree.
