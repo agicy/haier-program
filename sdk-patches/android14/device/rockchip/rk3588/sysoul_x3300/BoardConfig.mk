@@ -51,6 +51,10 @@ BOARD_WIFI_SUPPORT := false
 # No Bluetooth hardware: do not install the BT HAL/feature XML, otherwise
 # system_server's BluetoothManagerService aborts without a HAL.
 BOARD_BLUETOOTH_SUPPORT := false
+# The zone2 metadata partition is only 16 MiB.  F2FS needs at least 9
+# segments (F2FS_MIN_SEGMENTS), so make_f2fs cannot format it on first boot.
+# Use a preformatted ext4 metadata partition instead.
+BOARD_USE_EXT4_METADATA := true
 
 # Product-specific kernel config fragment, applied by common kernel_config.mk.
 PRODUCT_KERNEL_CONFIG_EXTRA := sysoul_x3300.config

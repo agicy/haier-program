@@ -41,12 +41,16 @@ kernel-6.1/arch/arm64/boot/dts/rockchip/rk3588-sysoul_x3300.dts
 kernel-6.1/arch/arm64/configs/sysoul_x3300.config
 kernel-6.1/kernel/configs/sysoul_x3300.config
 device/rockchip/rk3588/sysoul_x3300/
+device/rockchip/common/build/rockchip/RebuildFstab.mk
 ```
 
 The product directory contains the GKI BoardConfig/product makefiles (with
 non-A/B overrides), fstab, recovery fstab, dtbo template, SCMI/virtio kernel
 fragment, WiFi/BT permission overrides, the SettingsProvider screen defaults,
-and the `sysoul-wakelock` init service/script.
+and the `sysoul-wakelock` init service/script.  `RebuildFstab.mk` adds the
+product-selectable `BOARD_USE_EXT4_METADATA` path; `sysoul_x3300` uses it
+because its fixed 16 MiB metadata partition is smaller than F2FS's 9-segment
+minimum.
 
 ## Not included
 

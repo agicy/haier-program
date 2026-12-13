@@ -129,6 +129,14 @@ vendor_boot/super。preflight 会检查 vendor ramdisk 的
 逻辑分区名与新的 vendor_boot fstab 一致（无 `slotselect`、无 `_a/_b`）。
 不能把旧 A/B boot 与新 non-A/B super 混用。
 
+zone2 的 metadata 分区只有 16 MiB。F2FS 至少需要 9 个 segment
+（`F2FS_MIN_SEGMENTS=9`，约 18 MiB），首次启动的 `make_f2fs` 必然失败，
+因此 `sysoul_x3300` 设置 `BOARD_USE_EXT4_METADATA := true`，让 vendor
+ramdisk first-stage fstab 和 `/vendor/etc/fstab.rk30board` 都使用 ext4。
+`update-android-zone2.sh` 对已有 Android 产物也会把两份 fstab 里的
+`/metadata` 改成 ext4，并把 16 MiB metadata 分区预格式化为无 journal 的
+ext4 镜像；preflight 检查 ext4 superblock magic。
+
 zone2 的 virtio-blk 设备名是平台名，不是 `vda`。DTB 必须写
 `androidboot.boot_devices=ffa70000.virtio_mmio,ffa90000.virtio_mmio`；
 `PRODUCT_BOOT_DEVICE` 也保持同一组值。Android first-stage 只为 boot device

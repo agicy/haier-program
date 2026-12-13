@@ -334,6 +334,17 @@ def check_zone2_super_layout() -> None:
             fail(f"zone2 fstab references missing logical partitions: {missing}")
         else:
             ok("zone2 vendor fstab logical partitions exist in super")
+    if re.search(r"/dev/block/by-name/metadata\s+/metadata\s+ext4\b", fstab):
+        ok("zone2 vendor fstab mounts metadata as ext4")
+    else:
+        fail("zone2 vendor fstab does not use ext4 for /metadata")
+    vendor_fstab = ROOT / "android-out/out/target/product/sysoul_x3300/vendor/etc/fstab.rk30board"
+    if vendor_fstab.is_file():
+        vf = vendor_fstab.read_text()
+        if re.search(r"/dev/block/by-name/metadata\s+/metadata\s+ext4\b", vf):
+            ok("zone2 /vendor/etc/fstab mounts metadata as ext4")
+        else:
+            fail("zone2 /vendor/etc/fstab does not use ext4 for /metadata")
 
 
 def check_android_features() -> None:
@@ -735,10 +746,16 @@ def check_misc_and_fstab() -> None:
     else:
         fail(f"zone2 super is not raw LP (magic {lp_magic.hex()}); "
              "fs_mgr cannot mount a sparse super")
-    if any(metadata):
-        fail("zone2 metadata partition is non-zero; clear it before first boot")
+    # The 16 MiB metadata partition is intentionally preformatted ext4
+    # (F2FS cannot create a 16 MiB filesystem).  Check the ext4 magic at
+    # partition offset 1024+56 rather than expecting zeroes.
+    with sysdisk.open("rb") as f:
+        f.seek(1966080 * 512 + 1024 + 56)
+        metadata_magic = f.read(2)
+    if metadata_magic == b"\x53\xef":
+        ok("zone2 metadata partition is preformatted ext4")
     else:
-        ok("zone2 metadata is zeroed for first boot")
+        fail(f"zone2 metadata partition is not ext4 (magic {metadata_magic.hex()})")
     if data.is_file():
         p = run(SGDISK, "-p", str(data))
         if "userdata" in p.stdout:
