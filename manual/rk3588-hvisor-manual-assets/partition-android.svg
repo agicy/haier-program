@@ -29,17 +29,17 @@
     <text x="190" y="163" class="t s" fill="#ede9fe">3112MiB（3.04GiB）</text>
     <text x="190" y="179" class="t s" fill="#ede9fe">system / vendor / product / system_ext / odm</text>
     <rect x="603" y="118" width="557" height="86" rx="6" fill="#e5e7eb" stroke="#cbd5e1"/>
-    <text x="626" y="146" class="t h" fill="#475569">free ≈4.04GiB</text>
-    <text x="626" y="165" class="t s">可留作 super 增长、future vendor_boot/init_boot</text>
+    <text x="626" y="146" class="t h" fill="#475569">free ≈4.06GiB</text>
+    <text x="626" y="165" class="t s">可留作 super 增长、OTA/备用空间</text>
     <text x="626" y="183" class="t s">不含 userdata</text>
   </g>
 
   <g>
     <rect x="40" y="224" width="1120" height="104" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
     <text x="58" y="248" class="t h">系统盘较小分区（按 SDK 顺序；实际偏移可由分区工具生成）</text>
-    <text x="58" y="272" class="t b">misc 4MiB｜dtbo 4MiB｜vbmeta 1MiB｜boot 40MiB｜recovery 96MiB</text>
-    <text x="58" y="293" class="t b">backup 384MiB｜cache 384MiB｜metadata 16MiB｜frp 0.5MiB｜baseparameter 1MiB</text>
-    <text x="58" y="314" class="t s">metadata 保留在系统盘，供 FBE 密钥目录 /metadata/vold/metadata_encryption 使用。</text>
+    <text x="58" y="272" class="t b">misc 4MiB｜dtbo 4MiB｜vbmeta 1MiB｜boot 64MiB｜recovery 96MiB</text>
+    <text x="58" y="293" class="t b">backup 384MiB｜cache 384MiB｜metadata 16MiB(ext4)｜frp 1MiB｜baseparamer 1MiB</text>
+    <text x="58" y="314" class="t s">另有 init_boot 4MiB、vendor_boot 32MiB（GKI）；metadata 为 ext4，供 FBE 密钥目录使用。</text>
   </g>
 
   <path class="a" d="M 600 338 L 600 402"/>

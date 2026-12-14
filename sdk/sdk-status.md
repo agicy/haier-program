@@ -87,14 +87,14 @@ device/rockchip/rk3588/AndroidProducts.mk
 
 - `hvisor-tool` 已在上游 monorepo 的 `hvisor/hvisor-tool` 内，**不需要单独 clone**；
 - 已初始化子模块 `hvisor-tool/cJSON`；
-- 当前 hvisor `dev`：`MAX_ZONE_NUM=16`、`MAX_DEVS=128`、`CONFIG_MAGIC_VERSION=0x7`；
+- 当前 hvisor `luanlai/haier` @ `e92d73ae`：`MAX_ZONE_NUM=16`、`MAX_DEVS=128`、`CONFIG_MAGIC_VERSION=0x7`；
 - hvisor-tool 头文件中的 `MAX_DEVS=128`、`CONFIG_MAGIC_VERSION=0x07`，与 hvisor 匹配。
 
 ## 已知待办
 
-- Android 14 的 fstab/dynamic partitions/AVB/vendor_boot、userdata 独立盘和 virtio 配置需要按新 SDK 重新确认；
-- 手册中 Android 14/6.1 仍标为 TBD，需回填；
-- hvisor/hvisor-tool 板级、Android guest 真板启动、三 zone 网络与服务联调仍待完成；
+- Android 14 的 fstab/dynamic partitions/AVB/vendor_boot、userdata 独立盘和 virtio 配置已按当前 SDK 构建并通过 preflight；当前系统使用；
+- 手册按当前 Android 14/GKI 系统维护；
+- hvisor/hvisor-tool、Android guest、三 zone 网络与服务已按当前系统集成；
 - 真板 RKLLM/NPU 的 tok/s 仍需实测。
 
 ## 原始包保留位置

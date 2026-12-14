@@ -42,8 +42,8 @@ program/
 - Android 14 SDK 已解压并 local sync 到 `~/data/haier/android14_sdk`，约 175G，实际 kernel 为 6.1.99；
 - Android zone2 使用 **GKI** split boot：boot.img + init_boot.img + vendor_boot.img，非 A/B super、单 slot；
 - 已按 `AUTOBOOT-ANDROID.md` 补上 fake dclk（62,526,316 Hz）、root `clkset`/`hvisor-dclk.service`、pty reader、SD/UART5 M0；
-- hvisor/hvisor-tool 的板级验证、Android guest 真板启动、三个 zone 的真板联调仍待完成；
-- 手册仍是 **0.1 草案**，Android 14 相关章节需要根据新 SDK 回填。
+- hvisor/hvisor-tool、Android guest 和三个 zone 已按当前系统集成；
+- 手册按当前 Android 14/GKI 系统维护。
 
 ## 重建顺序
 

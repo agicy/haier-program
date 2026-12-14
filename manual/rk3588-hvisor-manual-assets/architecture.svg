@@ -26,7 +26,7 @@
   <path class="arrow" d="M 600 150 L 600 186"/>
   <rect x="40" y="190" width="1120" height="64" rx="12" fill="#eff6ff" stroke="#93c5fd"/>
   <text x="62" y="216" class="t h">hvisor.bin + board DTB</text>
-  <text x="62" y="238" class="t b">limit 分支：MAX_ZONE_NUM 16 · MAX_DEVS 128 · CONFIG_MAGIC_VERSION 7</text>
+  <text x="62" y="238" class="t b">luanlai/haier 分支：MAX_ZONE_NUM 16 · MAX_DEVS 128 · CONFIG_MAGIC_VERSION 7</text>
   <text x="1010" y="226" class="t s">0x500000 / 0x400000</text>
 
   <path class="arrow" d="M 195 254 L 195 292"/>

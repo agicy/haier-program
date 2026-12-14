@@ -1,7 +1,6 @@
-# RK3588 hvisor 多 zone + MiniCPM4 Chat 方案
+# RK3588 hvisor 多 zone + MiniCPM4 Chat
 
-日期：2026-11-21
-状态：草案；zone3 已移除；本文替代之前的分区/聊天服务讨论。
+当前系统：zone0 Linux + zone1 AI Linux + zone2 Android 14 + RT-Thread AMP；zone3 已移除。
 
 ## 1. 目标
 
@@ -36,29 +35,31 @@
 
 rootfs 均为 **ro + full-root overlay**：rootfs lower 预装，运行写入进 data 的 upper。hvisor_boot 用 ext4，不用双目录；更新前手动备份。
 
-### Android 13 SDK 实际分区（xiuos_rk3588）
+### Android 14 SDK 实际分区（sysoul_x3300）
 
-来源：`out/target/product/xiuos_rk3588/parameter.txt`，非 A/B：
+来源：`android-out/out/target/product/sysoul_x3300/parameter.txt` 和
+`sgdisk -p out/android/zone2_android.img`，非 A/B：
 
 | 分区 | 大小 |
 |---|---:|
-| security / uboot / trust / misc | 各 4 MiB |
+| security / uboot / trust / misc | 各 4 MiB（host bootloader，不入 zone2 系统盘） |
 | dtbo | 4 MiB |
 | vbmeta | 1 MiB |
-| boot | 40 MiB |
-| recovery | 96 MiB |
+| boot | 64 MiB |
+| recovery | 96 MiB（保留，当前不生成 recovery 镜像） |
 | backup | 384 MiB |
 | cache | 384 MiB |
-| metadata | 16 MiB |
-| frp | 0.5 MiB |
-| baseparameter | 1 MiB |
-| super | 3112 MiB（3.04 GiB） |
+| metadata | 16 MiB（ext4 预格式化） |
+| frp | 1 MiB |
+| baseparamer | 1 MiB |
+| super | 3 GiB（raw LP，动态分区） |
+| init_boot | 4 MiB（GKI generic ramdisk） |
+| vendor_boot | 32 MiB（GKI vendor ramdisk + modules） |
 | userdata | 独立 `zone2_data`（8GiB），不放在系统盘 |
 
-- 上表是 SDK 完整 parameter；hvisor 方案中 security/uboot/trust/misc 是 host bootloader，zone2 系统盘只放 guest 分区；userdata 独立到 `zone2_data`（见 §10）。
-- 固定分区合计约 **3.959 GiB**；系统盘 8GiB 足够，userdata 独立到 `zone2_data` 8GiB。
-- `super.img` 实际 1.733 GB（sparse），分区 3112 MiB；system 943M、vendor 270M、product 255M、system_ext 170M、odm 736K、vendor_dlkm 28M；boot 35M、recovery 45M。
-- 8GiB 系统盘 + 8GiB userdata 对 Android 13 足够；Android 14 若引入 A/B/vendor_boot/更大 super，可利用 spare 扩到 12GiB 系统 + 16GiB userdata。
+- 上表是 Android 14 SDK 的完整 parameter；hvisor 方案中 security/uboot/trust/misc 是 host bootloader，zone2 系统盘只放 guest 分区；userdata 独立到 `zone2_data`（见 §10）。
+- GKI split boot 带来额外 `init_boot` 4 MiB 和 `vendor_boot` 32 MiB；`super` 仍为 3 GiB。
+- 8GiB 系统盘 + 8GiB userdata 当前够用；若后续扩大 super 或改 A/B，可利用 spare 扩到 12GiB 系统 + 16GiB userdata。
 - 独立 userdata：`zone2_data` 作为一个 virtio-blk；Android vendor fstab 的 `userdata` 指向第二块盘的 userdata 分区（如 `/dev/block/vdb1`），`/metadata` 仍留系统盘；hvisor-tool zone2 要配两个 blk，并验证 FBE、首启、OTA/recovery。
 
 ## 3. 启动与 rootfs
@@ -197,7 +198,7 @@ Python/RKLLM：
 - Android WebView 的软键盘/安全区/横竖屏需要真机验证，不能只靠桌面浏览器。
 - 仍要保留 0x07b00000 固件区和 0x07c00000–0x08100000 RPmsg 预留，避免 Linux 覆盖。
 
-## 10. 分区方案定稿（2026-11-21）
+## 10. 分区方案定稿（2026-11-21，Android 14 更新 2026-12-14）
 
 ### 10.1 三个系统盘 + 三个数据盘
 
@@ -242,18 +243,20 @@ Python/RKLLM：
 | misc | 4 MiB |
 | dtbo | 4 MiB |
 | vbmeta | 1 MiB |
-| boot | 40 MiB |
+| boot | 64 MiB |
 | recovery | 96 MiB |
 | backup | 384 MiB |
 | cache | 384 MiB |
-| metadata | 16 MiB |
-| frp | 0.5 MiB |
-| baseparameter | 1 MiB |
-| super | 3112 MiB（3.04 GiB） |
-| 未分配 | 约 4.04 GiB |
+| metadata | 16 MiB（ext4 预格式化） |
+| frp | 1 MiB |
+| baseparamer | 1 MiB |
+| super | 3112 MiB（3.04 GiB，raw LP） |
+| init_boot | 4 MiB（GKI generic ramdisk） |
+| vendor_boot | 32 MiB（GKI vendor ramdisk + modules） |
+| 未分配 | 约 4.06 GiB |
 
 - 不含 userdata、不含 host security/uboot/trust。
-- 固定分区约 3.959GiB；super 实际镜像约 1.7GB（sparse）。
+- 固定分区约 4.0GiB；super.img 约 2.0GB（sparse），写入前转 raw LP。
 - `/metadata` 留在系统盘，FBE 密钥目录继续 `/metadata/vold/metadata_encryption`。
 
 ### 10.4 zone2_data 数据盘（8GiB）

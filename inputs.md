@@ -23,6 +23,32 @@ program/sdk-patches/apply.sh
 The hvisor tree is a separate git repository; `program/build/run.sh` mounts it
 at `/src/hvisor` and builds `hvisor.bin` plus `hvisor-tool`.
 
+## hvisor branch used by this project
+
+The board-support branch is `luanlai/haier` on the project fork.  Pin the
+commit, not just the branch name: the branch is maintained and can move.
+
+| Field | Value |
+| --- | --- |
+| Repository | `git@github.com:agicy/hvisor.git` |
+| Branch | `luanlai/haier` |
+| Base | `syswonder/hvisor` `origin/dev` `b9988e31a9b9a83960cbb28dea07c257c5a7343c` (#482) |
+| Verified head | `e92d73aef24cfd77401bceb8542589a6afc3d6ab` (2026-12-14) |
+| Divergence | 24 commits ahead, 0 behind the base above |
+| Purpose | sysoul_x3300 three-zone board support (zone0/zone1/zone2, eMMC rootfs, Android 14 boot, AMP/UART5, fake dclk) and the matching in-tree hvisor-tool (virtio console TX / net RX reset fixes) |
+
+Clone it with the hvisor-tool submodule:
+
+```bash
+git clone --recurse-submodules -b luanlai/haier \
+    git@github.com:agicy/hvisor.git ~/data/haier/hvisor
+git -C ~/data/haier/hvisor checkout \
+    e92d73aef24cfd77401bceb8542589a6afc3d6ab
+```
+
+If the branch is rebased or updated, update this table and rebuild
+`hvisor.bin`, `hvisor.ko` and the hvisor-tool together; their ABI must match.
+
 ## Populate `out/`
 
 Run this once before the build; it copies from the local lab paths and falls

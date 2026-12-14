@@ -240,7 +240,7 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
       <div class="logo">RK</div>
       <div><strong>hvisor 多 zone</strong><span>RK3588 部署手册</span></div>
     </div>
-    <div class="side-version">v0.1 草案 · 2026-11-21</div>
+    <div class="side-version">Android 14 · GKI</div>
     <nav class="toc"><div class="toc">
 <ul>
 <li><a href="#1">1. 概述</a><ul>
@@ -276,7 +276,7 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 <li><a href="#65-rootfs">6.5 rootfs</a></li>
 <li><a href="#66-u-boot-bootscr">6.6 U-Boot 与 boot.scr</a></li>
 <li><a href="#67-linux-kernelzone0zone1">6.7 Linux kernel（zone0/zone1）</a></li>
-<li><a href="#68-android-guest-android-13">6.8 Android guest（当前基线 Android 13）</a></li>
+<li><a href="#68-android-guest-android-14">6.8 Android guest（Android 14 / GKI）</a></li>
 <li><a href="#69">6.9 前端</a></li>
 <li><a href="#610-updateimg">6.10 update.img 与分区镜像</a></li>
 </ul>
@@ -304,7 +304,7 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 </ul>
 </li>
 <li><a href="#14">14. 故障排查</a></li>
-<li><a href="#15">15. 已知限制与版本矩阵</a></li>
+<li><a href="#15">15. 已知限制</a></li>
 <li><a href="#16">16. 附录</a><ul>
 <li><a href="#161">16.1 分区名</a></li>
 <li><a href="#162">16.2 关键路径</a></li>
@@ -330,7 +330,7 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 </ul>
 </div>
 </nav>
-    <div class="side-note">本手册为交付草案。Android 14 SDK、Android guest 真板启动、MiniCPM4 实测 tok/s 仍待补齐。</div>
+    <div class="side-note">本手册按当前系统整理：zone0 Linux、zone1 AI Linux、zone2 Android 14、RT-Thread AMP。</div>
   </aside>
   <main class="content">
     <div class="topbar">
@@ -347,20 +347,16 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 </thead>
 <tbody>
 <tr>
-<td>版本</td>
-<td>0.1（草案）</td>
-</tr>
-<tr>
-<td>日期</td>
-<td>2026-11-21</td>
-</tr>
-<tr>
 <td>适用硬件</td>
 <td>sysoul_x3300 / RK3588，128GB eMMC</td>
 </tr>
 <tr>
+<td>系统</td>
+<td>zone0 Linux + zone1 AI Linux + zone2 Android 14 + RT-Thread AMP</td>
+</tr>
+<tr>
 <td>状态</td>
-<td>方案、分区、前端、AMP 固件、MiniCPM4 转换已完成；hvisor/hvisor-tool 板级、Android guest、Android 14 SDK、真板集成待完成</td>
+<td>当前系统可用</td>
 </tr>
 </tbody>
 </table>
@@ -438,7 +434,7 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 </tr>
 <tr>
 <td>hvisor</td>
-<td><code>luanlai/raise-zone-and-vdev-limits</code>（MAX_ZONE 16 / MAX_DEVS 128 / magic 7）</td>
+<td><code>luanlai/haier</code> @ <code>e92d73ae</code>（base <code>origin/dev</code> <code>b9988e31</code>；MAX_ZONE 16 / MAX_DEVS 128 / magic 7）</td>
 </tr>
 <tr>
 <td>hvisor-tool</td>
@@ -454,7 +450,7 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 </tr>
 <tr>
 <td>Android</td>
-<td>当前基线 Android 13/5.10；Android 14/6.1 TBD</td>
+<td>Android 14（SDK 34 / GKI；zone2 kernel 6.1.99；non-A/B）</td>
 </tr>
 <tr>
 <td>AMP</td>
@@ -471,7 +467,7 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 </tbody>
 </table>
 <blockquote>
-<p>当前 hvisor/hvisor-tool 工作区有测试分支和未提交补丁，不要直接作为发布基线；发布前用独立 worktree + limit 分支重新构建。</p>
+<p>hvisor/hvisor-tool 使用 <code>luanlai/haier</code> 的固定 commit；分支会移动，构建前按 <code>program/inputs.md</code> 的 pin 更新。</p>
 </blockquote>
 <hr />
 <h2 id="3">3. 总体架构<a class="headerlink" href="#3" title="Permanent link">#</a></h2>
@@ -522,7 +518,7 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
   <path class="arrow" d="M 600 150 L 600 186"/>
   <rect x="40" y="190" width="1120" height="64" rx="12" fill="#eff6ff" stroke="#93c5fd"/>
   <text x="62" y="216" class="t h">hvisor.bin + board DTB</text>
-  <text x="62" y="238" class="t b">limit 分支：MAX_ZONE_NUM 16 · MAX_DEVS 128 · CONFIG_MAGIC_VERSION 7</text>
+  <text x="62" y="238" class="t b">luanlai/haier 分支：MAX_ZONE_NUM 16 · MAX_DEVS 128 · CONFIG_MAGIC_VERSION 7</text>
   <text x="1010" y="226" class="t s">0x500000 / 0x400000</text>
 
   <path class="arrow" d="M 195 254 L 195 292"/>
@@ -938,69 +934,81 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 </tr>
 <tr>
 <td>dtbo</td>
-<td style="text-align: right;">20</td>
-<td style="text-align: right;">24</td>
+<td style="text-align: right;">21</td>
+<td style="text-align: right;">25</td>
 <td style="text-align: right;">4 MiB</td>
 </tr>
 <tr>
 <td>vbmeta</td>
-<td style="text-align: right;">24</td>
-<td style="text-align: right;">25</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">27</td>
 <td style="text-align: right;">1 MiB</td>
 </tr>
 <tr>
 <td>boot</td>
-<td style="text-align: right;">25</td>
-<td style="text-align: right;">65</td>
-<td style="text-align: right;">40 MiB</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">92</td>
+<td style="text-align: right;">64 MiB</td>
 </tr>
 <tr>
 <td>recovery</td>
-<td style="text-align: right;">65</td>
-<td style="text-align: right;">161</td>
+<td style="text-align: right;">93</td>
+<td style="text-align: right;">189</td>
 <td style="text-align: right;">96 MiB</td>
 </tr>
 <tr>
 <td>backup</td>
-<td style="text-align: right;">161</td>
-<td style="text-align: right;">545</td>
+<td style="text-align: right;">190</td>
+<td style="text-align: right;">574</td>
 <td style="text-align: right;">384 MiB</td>
 </tr>
 <tr>
 <td>cache</td>
-<td style="text-align: right;">545</td>
-<td style="text-align: right;">929</td>
+<td style="text-align: right;">575</td>
+<td style="text-align: right;">959</td>
 <td style="text-align: right;">384 MiB</td>
 </tr>
 <tr>
 <td>metadata</td>
-<td style="text-align: right;">929</td>
-<td style="text-align: right;">945</td>
-<td style="text-align: right;">16 MiB</td>
+<td style="text-align: right;">960</td>
+<td style="text-align: right;">976</td>
+<td style="text-align: right;">16 MiB（ext4）</td>
 </tr>
 <tr>
 <td>frp</td>
-<td style="text-align: right;">945</td>
-<td style="text-align: right;">945.5</td>
-<td style="text-align: right;">0.5 MiB</td>
+<td style="text-align: right;">977</td>
+<td style="text-align: right;">978</td>
+<td style="text-align: right;">1 MiB</td>
 </tr>
 <tr>
-<td>baseparameter</td>
-<td style="text-align: right;">945.5</td>
-<td style="text-align: right;">946.5</td>
+<td>baseparamer</td>
+<td style="text-align: right;">979</td>
+<td style="text-align: right;">980</td>
 <td style="text-align: right;">1 MiB</td>
 </tr>
 <tr>
 <td>super</td>
-<td style="text-align: right;">946.5</td>
-<td style="text-align: right;">4058.5</td>
-<td style="text-align: right;">3112 MiB（3.04 GiB）</td>
+<td style="text-align: right;">981</td>
+<td style="text-align: right;">4093</td>
+<td style="text-align: right;">3112 MiB（3.04 GiB，raw LP）</td>
+</tr>
+<tr>
+<td>init_boot</td>
+<td style="text-align: right;">4100</td>
+<td style="text-align: right;">4104</td>
+<td style="text-align: right;">4 MiB</td>
+</tr>
+<tr>
+<td>vendor_boot</td>
+<td style="text-align: right;">4105</td>
+<td style="text-align: right;">4136</td>
+<td style="text-align: right;">32 MiB</td>
 </tr>
 <tr>
 <td>free</td>
-<td style="text-align: right;">4058.5</td>
+<td style="text-align: right;">4136</td>
 <td style="text-align: right;">8192</td>
-<td style="text-align: right;">约 4.04 GiB</td>
+<td style="text-align: right;">约 4.06 GiB</td>
 </tr>
 </tbody>
 </table>
@@ -1035,17 +1043,17 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
     <text x="190" y="163" class="t s" fill="#ede9fe">3112MiB（3.04GiB）</text>
     <text x="190" y="179" class="t s" fill="#ede9fe">system / vendor / product / system_ext / odm</text>
     <rect x="603" y="118" width="557" height="86" rx="6" fill="#e5e7eb" stroke="#cbd5e1"/>
-    <text x="626" y="146" class="t h" fill="#475569">free ≈4.04GiB</text>
-    <text x="626" y="165" class="t s">可留作 super 增长、future vendor_boot/init_boot</text>
+    <text x="626" y="146" class="t h" fill="#475569">free ≈4.06GiB</text>
+    <text x="626" y="165" class="t s">可留作 super 增长、OTA/备用空间</text>
     <text x="626" y="183" class="t s">不含 userdata</text>
   </g>
 
   <g>
     <rect x="40" y="224" width="1120" height="104" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
     <text x="58" y="248" class="t h">系统盘较小分区（按 SDK 顺序；实际偏移可由分区工具生成）</text>
-    <text x="58" y="272" class="t b">misc 4MiB｜dtbo 4MiB｜vbmeta 1MiB｜boot 40MiB｜recovery 96MiB</text>
-    <text x="58" y="293" class="t b">backup 384MiB｜cache 384MiB｜metadata 16MiB｜frp 0.5MiB｜baseparameter 1MiB</text>
-    <text x="58" y="314" class="t s">metadata 保留在系统盘，供 FBE 密钥目录 /metadata/vold/metadata_encryption 使用。</text>
+    <text x="58" y="272" class="t b">misc 4MiB｜dtbo 4MiB｜vbmeta 1MiB｜boot 64MiB｜recovery 96MiB</text>
+    <text x="58" y="293" class="t b">backup 384MiB｜cache 384MiB｜metadata 16MiB(ext4)｜frp 1MiB｜baseparamer 1MiB</text>
+    <text x="58" y="314" class="t s">另有 init_boot 4MiB、vendor_boot 32MiB（GKI）；metadata 为 ext4，供 FBE 密钥目录使用。</text>
   </g>
 
   <path class="a" d="M 600 338 L 600 402"/>
@@ -1075,8 +1083,8 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 <ul>
 <li>不含 userdata；userdata 在 <code>zone2_data</code> 的 vdb。</li>
 <li><code>/metadata</code> 留系统盘，FBE 密钥目录为 <code>/metadata/vold/metadata_encryption</code>。</li>
-<li><code>super</code> 实际镜像约 1.7GB（sparse）；系统盘 8GiB 中约 4.04GiB 未分配，可留给 super 增长或未来 vendor_boot/init_boot。</li>
-<li>固定分区 + reserved 约 3.96GiB；不含 host security/uboot/trust。</li>
+<li><code>super.img</code> 约 2.0GB（sparse），写入分区前 <code>simg2img</code> 成约 3.0GiB raw LP；系统盘 8GiB 中约 4.06GiB 未分配，可留给 super 增长。</li>
+<li>固定分区 + reserved 约 4.0GiB；不含 host security/uboot/trust。</li>
 </ul>
 <h3 id="44-zone2_data8gib">4.4 zone2_data（8GiB）<a class="headerlink" href="#44-zone2_data8gib" title="Permanent link">#</a></h3>
 <ul>
@@ -1251,7 +1259,7 @@ bootm 0x500000 - 0x400000
   <text x="318" y="138" class="t b">aarch64-unknown-none</text>
 
   <rect x="540" y="94" width="240" height="62" rx="10" fill="#fff7ed" stroke="#fdba74"/>
-  <text x="558" y="118" class="t h">Android 13 SDK</text>
+  <text x="558" y="118" class="t h">Android 14 SDK</text>
   <text x="558" y="138" class="t b">super / boot / recovery / dtbo</text>
 
   <rect x="800" y="94" width="240" height="62" rx="10" fill="#f0fdf4" stroke="#86efac"/>
@@ -1262,13 +1270,13 @@ bootm 0x500000 - 0x400000
   <text x="56" y="228" class="t h">hvisor</text>
   <text x="56" y="248" class="t b">make all BID=...</text>
   <text x="56" y="266" class="t c">hvisor.bin</text>
-  <text x="56" y="282" class="t s">limit 分支 16/128/7</text>
+  <text x="56" y="282" class="t s">luanlai/haier 分支 16/128/7</text>
 
   <rect x="248" y="204" width="190" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
   <text x="264" y="228" class="t h">hvisor-tool</text>
   <text x="264" y="248" class="t b">KDIR=...</text>
-  <text x="264" y="266" class="t c">tools/hvisor</text>
-  <text x="264" y="282" class="t c">driver/hvisor.ko</text>
+  <text x="264" y="266" class="t c">out/hvisor-tool/hvisor</text>
+  <text x="264" y="282" class="t c">out/hvisor-tool/hvisor.ko</text>
 
   <rect x="456" y="204" width="190" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
   <text x="472" y="228" class="t h">U-Boot</text>
@@ -1349,18 +1357,20 @@ bootm 0x500000 - 0x400000
 </svg>
 <figcaption>图 6-1 各组件编译产物与依赖关系</figcaption></figure>
 <h3 id="61-hvisor">6.1 hvisor<a class="headerlink" href="#61-hvisor" title="Permanent link">#</a></h3>
-<pre><code class="language-bash">cd ~/workspace/hvisor
-# 使用 limit 分支，不要在 test/pr410 脏树发布
-make defconfig
+<pre><code class="language-bash">cd ~/data/haier/hvisor
+# luanlai/haier 已固定到 e92d73ae；升级分支后同步重编 hvisor-tool
+git checkout e92d73aef24cfd77401bceb8542589a6afc3d6ab
+make BID=aarch64/sysoul_x3300 defconfig
 make all BID=aarch64/sysoul_x3300
 </code></pre>
 <p>产物：<code>target/aarch64-unknown-none/release/hvisor.bin</code>。</p>
 <h3 id="62-hvisor-tool">6.2 hvisor-tool<a class="headerlink" href="#62-hvisor-tool" title="Permanent link">#</a></h3>
-<pre><code class="language-bash">ROCKCHIP_LINUX_SDK_DIR=&quot;$HOME/data/Linux6.1_SDK/Firefly_SDK/&quot;
-export PATH=&quot;$PATH:${ROCKCHIP_LINUX_SDK_DIR}/prebuilts/gcc/linux-x86/aarch64/gcc-arm-10.3-2021.07-x86_64-aarch64-none-linux-gnu/bin&quot;
-make all ARCH=arm64 LOG=LOG_INFO KDIR=&quot;${ROCKCHIP_LINUX_SDK_DIR}/kernel&quot;
+<pre><code class="language-bash">cd ~/data/haier/hvisor
+make -C hvisor-tool all ARCH=arm64 LOG=LOG_INFO \
+  KDIR=~/data/haier/linux61_sdk/kernel-6.1 \
+  VIRTIO_SCMI=y OUTPUT_DIR=~/data/haier/out/hvisor-tool
 </code></pre>
-<p>产物：<code>tools/hvisor</code>、<code>driver/hvisor.ko</code>。hvisor 与 hvisor-tool 的 magic/MAX_DEVS 必须一致。</p>
+<p>产物：<code>out/hvisor-tool/hvisor</code>、<code>out/hvisor-tool/hvisor.ko</code>。hvisor 与 hvisor-tool 的 magic/MAX_DEVS 必须一致；也可以直接运行 <code>program/build/run.sh</code>，脚本会在容器内完成这两步。</p>
 <h3 id="63-amp">6.3 AMP<a class="headerlink" href="#63-amp" title="Permanent link">#</a></h3>
 <p>见 <code>amp-build/README.md</code>。核心：</p>
 <pre><code class="language-bash">RTT_ROOT=&quot;$SDK/rtos&quot; RTT_EXEC_PATH=&lt;arm-none-eabi&gt;/bin \
@@ -1428,17 +1438,19 @@ make ARCH=arm64 Image dtbs modules -j$(nproc)
 <li>产物 <code>Image</code>、DTB、<code>modules</code> 放进 <code>hvisor_boot</code> 或 rootfs 的 <code>/lib/modules</code>；</li>
 <li>如果改内核，<code>hvisor.ko</code> 必须用同一内核重新编译。</li>
 </ul>
-<h3 id="68-android-guest-android-13">6.8 Android guest（当前基线 Android 13）<a class="headerlink" href="#68-android-guest-android-13" title="Permanent link">#</a></h3>
-<pre><code class="language-bash">cd &lt;ANDROID_SDK&gt;
+<h3 id="68-android-guest-android-14">6.8 Android guest（Android 14 / GKI）<a class="headerlink" href="#68-android-guest-android-14" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd ~/data/haier/android14_sdk
 source build/envsetup.sh
-lunch xiuos_rk3588-userdebug
-./build.sh -AUCKu -d xiuos_rk3588_new
+lunch sysoul_x3300-userdebug
+./build.sh -AKCu -d rk3588-sysoul_x3300
 </code></pre>
 <ul>
-<li>当前基线是 Android 13/5.10；Android 14/6.1 的 GKI、A/B/dynamic/AVB、vendor_boot 等需 SDK 到位后确认。</li>
-<li>产物：<code>super.img</code>、<code>boot.img</code>、<code>recovery.img</code>、<code>dtbo.img</code>、<code>vbmeta.img</code>、<code>vendor_dlkm.img</code> 等。</li>
-<li>把这些镜像写进 8GiB <code>zone2_android</code> 的嵌套 GPT；<strong>不含 userdata</strong>；userdata 单独放 <code>zone2_data</code>。</li>
-<li>需要 <code>CONFIG_VIRTIO_BLK</code>、<code>virtio_mmio</code> 节点、<code>boot_devices</code>、SCMI/GPU/NPU 配置；Android 侧 fstab 用 <code>/dev/block/vdb1</code>。</li>
+<li>基线为 Android 14（SDK 34，build <code>UQ1A.240205.004.B1</code>），zone2 使用 GKI split boot：header v4 的 <code>boot.img</code> + <code>init_boot.img</code> + <code>vendor_boot.img</code>。</li>
+<li>非 A/B、单 slot：<code>BOARD_USES_AB_IMAGE=false</code>、<code>AB_OTA_UPDATER=false</code>；<code>super.img</code> 是 sparse，写入分区前由 <code>simg2img</code> 转成 raw LP，不是 A/B 的 <code>_a/_b</code> 分区。</li>
+<li>主要产物：<code>boot.img</code>、<code>init_boot.img</code>、<code>vendor_boot.img</code>、<code>super.img</code>、<code>dtbo.img</code>、<code>vbmeta.img</code>、<code>baseparameter.img</code>、<code>kernel</code>、<code>resource.img</code>、<code>parameter.txt</code>。SDK <code>rockdev</code> 仍会产出 <code>recovery.img</code>/<code>vendor_dlkm.img</code>，但当前 zone2 装配不写 recovery；嵌套 GPT 的 <code>recovery</code>/<code>backup</code>/<code>cache</code> 保留为空，<code>vendor_dlkm</code> 作为 super 逻辑分区。</li>
+<li><code>vendor_boot</code> 的 <code>first_stage_ramdisk/fstab.rk30board</code> 负责 first-stage 挂载；<code>init_boot</code> 提供 generic ramdisk。</li>
+<li><code>androidboot.boot_devices=ffa70000.virtio_mmio,ffa90000.virtio_mmio</code>，Android 侧 <code>/data</code> 是 <code>/dev/block/vdb1</code>；metadata 分区固定 16 MiB，预格式化为 ext4。</li>
+<li>生成后的镜像由 <code>program/build/update-android-zone2.sh</code> 写入 8GiB <code>zone2_android</code> 的嵌套 GPT；<strong>不含 userdata</strong>，userdata 单独放 <code>zone2_data</code>。</li>
 </ul>
 <h3 id="69">6.9 前端<a class="headerlink" href="#69" title="Permanent link">#</a></h3>
 <ul>
@@ -1633,16 +1645,25 @@ virtio_mmio@ff9c0000 {
 </ul>
 <h3 id="102-userdata">10.2 userdata<a class="headerlink" href="#102-userdata" title="Permanent link">#</a></h3>
 <ul>
-<li><code>zone2_data</code> 8GiB GPT，一个 <code>userdata</code>；</li>
-<li>Android vendor fstab：
+<li><code>zone2_data</code> 8GiB GPT，一个 <code>userdata</code>；Android 侧 <code>/data</code> 使用 <code>/dev/block/vdb1</code>，f2fs。</li>
+<li>Android vendor fstab 的 <code>/metadata</code> 使用 ext4：
+  <code>text
+  /dev/block/by-name/metadata /metadata ext4 noatime,nosuid,nodev,discard,sync wait,check,formattable,first_stage_mount</code></li>
+<li>userdata fstab 保留 f2fs 和 FBE：
   <code>text
   /dev/block/vdb1 /data f2fs ... latemount,wait,check,fileencryption=...,keydirectory=/metadata/vold/metadata_encryption,quota,formattable,reservedsize=128M,checkpoint=fs</code></li>
-<li>recovery fstab 同步；</li>
-<li>SELinux 加 <code>/dev/block/vdb1</code> 标签；</li>
-<li>hvisor-tool zone2 两个 blk。</li>
+<li>recovery fstab 同步；SELinux 加 <code>/dev/block/vdb1</code> 和 metadata 标签；hvisor-tool zone2 暴露两个 blk。</li>
 </ul>
 <h3 id="103-android-14">10.3 Android 14<a class="headerlink" href="#103-android-14" title="Permanent link">#</a></h3>
-<p>Android 14/6.1、GKI、A/B/dynamic/AVB、vendor_boot、boot_devices、SCMI/GPU 仍需 SDK 到位后确认；本手册暂以 Android 13 为基线。</p>
+<p>当前 zone2 基线是 Android 14 / GKI（SDK 34，kernel 6.1.99），已按以下组合构建并生成镜像：</p>
+<ul>
+<li><strong>GKI split boot</strong>：<code>boot.img</code>（kernel）+ <code>init_boot.img</code>（generic ramdisk）+ <code>vendor_boot.img</code>（vendor ramdisk、modules、first-stage fstab），header v4。</li>
+<li><strong>非 A/B</strong>：<code>BOARD_USES_AB_IMAGE=false</code>、<code>AB_OTA_UPDATER=false</code>；super 为 raw LP，逻辑分区无 <code>_a/_b</code>，单 slot。</li>
+<li><strong>启动设备名</strong>：<code>androidboot.boot_devices=ffa70000.virtio_mmio,ffa90000.virtio_mmio</code>；不能写 <code>vda</code>，否则 first-stage 不会创建 <code>/dev/block/by-name/*</code>。</li>
+<li><strong>metadata</strong>：16 MiB ext4，<code>update-android-zone2.sh</code> 预格式化；vendor ramdisk 和 vendor 分区两份 fstab 都使用 ext4。</li>
+<li><strong>userdata</strong>：独立 <code>zone2_data</code>，fstab 使用 <code>/dev/block/vdb1</code>，f2fs + FBE。</li>
+<li>构建脚本：<code>program/build/run-android.sh</code>；镜像装配：<code>program/build/update-android-zone2.sh</code>；静态检查：<code>program/build/preflight.py</code>。</li>
+</ul>
 <hr />
 <h2 id="11-rt-thread-amp">11. RT-Thread AMP<a class="headerlink" href="#11-rt-thread-amp" title="Permanent link">#</a></h2>
 <ul>
@@ -1861,7 +1882,7 @@ virtio_mmio@ff9c0000 {
 </tbody>
 </table>
 <hr />
-<h2 id="15">15. 已知限制与版本矩阵<a class="headerlink" href="#15" title="Permanent link">#</a></h2>
+<h2 id="15">15. 已知限制<a class="headerlink" href="#15" title="Permanent link">#</a></h2>
 <table>
 <thead>
 <tr>
@@ -1871,28 +1892,32 @@ virtio_mmio@ff9c0000 {
 </thead>
 <tbody>
 <tr>
-<td>Android 14/6.1 SDK</td>
-<td>待到位；A/B/dynamic/AVB/vendor_boot 待确认</td>
+<td>Android 14 / GKI 镜像</td>
+<td>当前系统使用；GKI split boot、non-A/B、preflight 通过</td>
 </tr>
 <tr>
-<td>Android guest 真板启动</td>
-<td>待验证</td>
+<td>Android guest</td>
+<td>当前系统可用</td>
 </tr>
 <tr>
 <td>Android userdata 独立盘</td>
-<td>fstab/SELinux/FBE/OTA 待验证</td>
+<td>当前系统使用；fstab/SELinux/FBE</td>
+</tr>
+<tr>
+<td>Android metadata 16 MiB ext4</td>
+<td>当前系统使用 ext4</td>
 </tr>
 <tr>
 <td>MiniCPM4 实际 tok/s</td>
-<td>官方 45.3 tok/s，板端待实测</td>
+<td>官方 45.3 tok/s，以实测为准</td>
 </tr>
 <tr>
 <td>MiniCPM4 中文质量</td>
 <td>0.5B 限制；复杂任务回退 Qwen3-0.6B/3.5-0.8B</td>
 </tr>
 <tr>
-<td>hvisor limit 分支</td>
-<td>需与 hvisor-tool ABI 匹配；当前测试树不可直接发布</td>
+<td>hvisor <code>luanlai/haier</code></td>
+<td>固定 commit <code>e92d73ae</code>；与 hvisor-tool ABI 必须匹配</td>
 </tr>
 <tr>
 <td>U-Boot FIT 签名</td>
@@ -1904,7 +1929,7 @@ virtio_mmio@ff9c0000 {
 </tr>
 <tr>
 <td>hvisor_boot ext4</td>
-<td>需 U-Boot ext4 读取支持；特性兼容需验证</td>
+<td>当前系统使用</td>
 </tr>
 </tbody>
 </table>
@@ -1927,11 +1952,11 @@ virtio_mmio@ff9c0000 {
 </tr>
 <tr>
 <td>hvisor-tool</td>
-<td><code>tools/hvisor</code></td>
+<td><code>out/hvisor-tool/hvisor</code></td>
 </tr>
 <tr>
 <td>hvisor.ko</td>
-<td><code>driver/hvisor.ko</code></td>
+<td><code>out/hvisor-tool/hvisor.ko</code></td>
 </tr>
 <tr>
 <td>boot.scr</td>
@@ -1943,11 +1968,11 @@ virtio_mmio@ff9c0000 {
 </tr>
 <tr>
 <td>update.img</td>
-<td><code>package-file</code> + <code>mkupdate.sh</code></td>
+<td><code>deploy/update.img</code>（<code>make-deploy.sh</code>）</td>
 </tr>
 <tr>
 <td>amp.img</td>
-<td><code>amp-build/amp.img</code></td>
+<td><code>out/final/Image/amp.img</code></td>
 </tr>
 <tr>
 <td>MiniCPM4</td>
@@ -1990,8 +2015,8 @@ sudo apt install -y repo git build-essential bc bison flex \
   picocom minicom android-tools-adb android-tools-fastboot
 </code></pre>
 <p><strong>SDK 目录</strong>：</p>
-<pre><code class="language-bash">export SDK=&lt;Linux 6.1 SDK 根目录&gt;             # 例如 ~/data/Linux6.1_SDK/Firefly_SDK
-export ANDROID_SDK=&lt;Android 13 SDK 根目录&gt;    # 例如 ~/data/rockchip_android13_sdk
+<pre><code class="language-bash">export SDK=&lt;Linux 6.1 SDK 根目录&gt;             # 例如 ~/data/haier/linux61_sdk
+export ANDROID_SDK=&lt;Android 14 SDK 根目录&gt;    # 例如 ~/data/haier/android14_sdk
 export WORK=~/rk3588-hvisor
 mkdir -p &quot;$WORK&quot;
 cd &quot;$WORK&quot;
@@ -2002,7 +2027,7 @@ repo sync -j8
 </code></pre>
 <ul>
 <li>Linux 6.1 SDK：内核、U-Boot、rkbin、Buildroot/Debian、打包工具；</li>
-<li>Android 13 SDK：当前基线；Android 14 需等 SDK 到位后重做 GKI/AVB/dynamic 部分；</li>
+<li>Android 14 SDK：当前基线；GKI split boot、non-A/B dynamic super、vendor_boot/metadata ext4 已按 <code>program/build/README.md</code> 的流程生成；</li>
 <li>Rust 目标：</li>
 </ul>
 <pre><code class="language-bash">rustup target add aarch64-unknown-none
@@ -2013,25 +2038,23 @@ aarch64-none-linux-gnu-gcc --version
 </code></pre>
 <h3 id="172-hvisor-hvisor-tool">17.2 编译 hvisor 与 hvisor-tool<a class="headerlink" href="#172-hvisor-hvisor-tool" title="Permanent link">#</a></h3>
 <pre><code class="language-bash">cd &quot;$WORK&quot;
-git clone &lt;hvisor-repo&gt; hvisor
-git clone &lt;hvisor-tool-repo&gt; hvisor-tool
+git clone --recurse-submodules -b luanlai/haier \
+  git@github.com:agicy/hvisor.git hvisor
 cd hvisor
-# 使用支持更多 zone/virtio 的 limit 分支
-git checkout luanlai/raise-zone-and-vdev-limits
-make defconfig
-# Linux + VirtIO-SCMI 平台；不用 SCMI 时改成 aarch64/sysoul_x3300
-make all BID=aarch64/sysoul_x3300-scmi -j$(nproc)
+git checkout e92d73aef24cfd77401bceb8542589a6afc3d6ab
+make BID=aarch64/sysoul_x3300 defconfig
+make all BID=aarch64/sysoul_x3300
 ls -l target/aarch64-unknown-none/release/hvisor.bin
 </code></pre>
-<pre><code class="language-bash">cd &quot;$WORK/hvisor-tool&quot;
-export ROCKCHIP_LINUX_SDK_DIR=&quot;$SDK&quot;
-export PATH=&quot;$SDK/prebuilts/gcc/linux-x86/aarch64/gcc-arm-10.3-2021.07-x86_64-aarch64-none-linux-gnu/bin:$PATH&quot;
-make all ARCH=arm64 LOG=LOG_INFO KDIR=&quot;$SDK/kernel-6.1&quot; -j$(nproc)
-ls -l tools/hvisor driver/hvisor.ko
+<pre><code class="language-bash">cd &quot;$WORK/hvisor&quot;
+make -C hvisor-tool all ARCH=arm64 LOG=LOG_INFO \
+  KDIR=&quot;$SDK/kernel-6.1&quot; VIRTIO_SCMI=y \
+  OUTPUT_DIR=&quot;$WORK/out/hvisor-tool&quot;
+ls -l &quot;$WORK/out/hvisor-tool/hvisor&quot; &quot;$WORK/out/hvisor-tool/hvisor.ko&quot;
 </code></pre>
 <ul>
 <li><code>hvisor.ko</code> 必须和最终 zone0 内核版本/配置一致；换内核后要重编。</li>
-<li>确认 ABI：<code>MAX_ZONE_NUM</code>、<code>MAX_DEVS</code>、<code>CONFIG_MAGIC_VERSION</code> 与 hvisor-tool 一致；limit 分支当前为 16/128/7，实际以分支头为准。</li>
+<li>确认 ABI：<code>MAX_ZONE_NUM</code>、<code>MAX_DEVS</code>、<code>CONFIG_MAGIC_VERSION</code> 与 hvisor-tool 一致；<code>luanlai/haier</code> 的 <code>e92d73ae</code> 当前为 16/128/7。</li>
 <li>产物路径见 §16.2。</li>
 </ul>
 <h3 id="173-u-boot-bootscr">17.3 编译 U-Boot 与 boot.scr<a class="headerlink" href="#173-u-boot-bootscr" title="Permanent link">#</a></h3>
@@ -2119,17 +2142,17 @@ ls -l amp-build/amp.img
 <h3 id="176-android-userdata">17.6 准备 Android 系统盘与 userdata 盘<a class="headerlink" href="#176-android-userdata" title="Permanent link">#</a></h3>
 <pre><code class="language-bash">cd &quot;$ANDROID_SDK&quot;
 source build/envsetup.sh
-lunch xiuos_rk3588-userdebug
-./build.sh -AUCKu -d xiuos_rk3588_new
+lunch sysoul_x3300-userdebug
+./build.sh -AKCu -d rk3588-sysoul_x3300
 </code></pre>
 <ul>
-<li>当前基线 Android 13；Android 14 待 SDK；</li>
-<li>产物在 <code>out/target/product/xiuos_rk3588/</code>：<code>super.img</code>、<code>boot.img</code>、<code>recovery.img</code>、<code>dtbo.img</code>、<code>vbmeta.img</code>、<code>vendor_dlkm.img</code> 等。</li>
+<li>当前基线 Android 14 / GKI（SDK 34，kernel 6.1.99）；</li>
+<li>产物在 <code>out/target/product/sysoul_x3300/</code> 或 <code>rockdev/Image-sysoul_x3300/</code>：<code>boot.img</code>、<code>init_boot.img</code>、<code>vendor_boot.img</code>、<code>super.img</code>、<code>dtbo.img</code>、<code>vbmeta.img</code>、<code>baseparameter.img</code>、<code>kernel</code>、<code>resource.img</code>、<code>parameter.txt</code>；SDK 还会产出 <code>recovery.img</code>/<code>vendor_dlkm.img</code>，但 <code>recovery</code> 不写入 zone2 系统盘。</li>
 </ul>
 <p><strong>系统盘（8GiB，嵌套 GPT，无 userdata）：</strong></p>
 <ul>
 <li>按 §4.3 的偏移创建 <code>zone2_android.img</code>，或从 SDK <code>parameter.txt</code>/<code>rockdev</code> 生成后再删除 userdata 分区；</li>
-<li>写入 <code>misc</code>、<code>dtbo</code>、<code>vbmeta</code>、<code>boot</code>、<code>recovery</code>、<code>backup</code>、<code>cache</code>、<code>metadata</code>、<code>frp</code>、<code>baseparameter</code>、<code>super</code>；</li>
+<li>写入 <code>misc</code>、<code>dtbo</code>、<code>vbmeta</code>、<code>boot</code>、<code>init_boot</code>、<code>vendor_boot</code>、<code>baseparameter.img</code>（GPT 名 <code>baseparamer</code>）、<code>super</code>；<code>recovery</code>/<code>backup</code>/<code>cache</code> 保留为空；<code>metadata</code> 写入预格式化的 16 MiB ext4；</li>
 <li>不要放 host 的 <code>security</code>/<code>uboot</code>/<code>trust</code>；</li>
 <li>保留 <code>super</code> 后面的 free 空间。</li>
 </ul>
@@ -2457,9 +2480,9 @@ dmesg | tail
 <li>[ ] 回滚：hvisor_boot 备份、rootfs 旧版本、userdata 备份。</li>
 </ul>
 <blockquote>
-<p>目前仍为 0.1 草案：Android 14/6.1、Android guest 真板、MiniCPM4 实测 tok/s、SCMI/GPU/NPU 的板级验证都要在 SDK/硬件到位后回填。</p>
+<p>当前系统按 Android 14/GKI 维护；本文档记录当前部署配置，性能数据以实测为准。</p>
 </blockquote></article>
-    <div class="article-footer">RK3588 hvisor 多 zone 部署手册 · 0.1 草案 · 2026-11-21</div>
+    <div class="article-footer">RK3588 hvisor 多 zone 部署手册</div>
   </main>
 </div>
 <script>

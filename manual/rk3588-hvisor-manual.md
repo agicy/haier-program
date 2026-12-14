@@ -2,10 +2,9 @@
 
 | 项目 | 内容 |
 |---|---|
-| 版本 | 0.1（草案） |
-| 日期 | 2026-11-21 |
 | 适用硬件 | sysoul_x3300 / RK3588，128GB eMMC |
-| 状态 | 方案、分区、前端、AMP 固件、MiniCPM4 转换已完成；hvisor/hvisor-tool 板级、Android guest、Android 14 SDK、真板集成待完成 |
+| 系统 | zone0 Linux + zone1 AI Linux + zone2 Android 14 + RT-Thread AMP |
+| 状态 | 当前系统可用 |
 
 > 本手册以“单 eMMC、无 TF 卡、hvisor 多 zone + RT-Thread AMP”为目标。所有 IP、串口、设备名均为示例，部署时替换为现场值；不要把密钥、密码、序列号写入手册。
 
@@ -25,7 +24,7 @@
 12. [Web 与 API](#12-web-与-api)
 13. [升级、回滚与恢复](#13-升级回滚与恢复)
 14. [故障排查](#14-故障排查)
-15. [已知限制与版本矩阵](#15-已知限制与版本矩阵)
+15. [已知限制](#15-已知限制)
 16. [附录](#16-附录)
 17. [端到端操作流程](#17-端到端操作流程)
 
@@ -75,16 +74,16 @@
 | 组件 | 版本/分支 |
 |---|---|
 | Linux host SDK | Linux 6.1 SDK |
-| hvisor | `luanlai/raise-zone-and-vdev-limits`（MAX_ZONE 16 / MAX_DEVS 128 / magic 7） |
+| hvisor | `luanlai/haier` @ `e92d73ae`（base `origin/dev` `b9988e31`；MAX_ZONE 16 / MAX_DEVS 128 / magic 7） |
 | hvisor-tool | 与 hvisor 匹配的 monorepo 分支，ABI 必须一致 |
 | U-Boot | SDK 2017.09；`CONFIG_AMP`/`CONFIG_ROCKCHIP_AMP`；`CONFIG_BOOTDELAY=5` |
 | zone0/zone1 | Debian 12，rootfs ro + full-root overlay |
-| Android | 当前基线 Android 13/5.10；Android 14/6.1 TBD |
+| Android | Android 14（SDK 34 / GKI；zone2 kernel 6.1.99；non-A/B） |
 | AMP | RT-Thread `rk3588-mcu`；`amp.img` 109,056 B |
 | AI | MiniCPM4-0.5B W8A8；RKLLM 1.3.0；rknpu 0.9.8 |
 | Web | Python 3.11 + Flask + gunicorn；静态前端，无 Node 运行时 |
 
-> 当前 hvisor/hvisor-tool 工作区有测试分支和未提交补丁，不要直接作为发布基线；发布前用独立 worktree + limit 分支重新构建。
+> hvisor/hvisor-tool 使用 `luanlai/haier` 的固定 commit；分支会移动，构建前按 `program/inputs.md` 的 pin 更新。
 
 ---
 
@@ -170,24 +169,26 @@ U-Boot (eMMC)
 |---|---:|---:|---:|
 | reserved（host bootloader 不放入 guest） | 0 | 16 | 16 MiB |
 | misc | 16 | 20 | 4 MiB |
-| dtbo | 20 | 24 | 4 MiB |
-| vbmeta | 24 | 25 | 1 MiB |
-| boot | 25 | 65 | 40 MiB |
-| recovery | 65 | 161 | 96 MiB |
-| backup | 161 | 545 | 384 MiB |
-| cache | 545 | 929 | 384 MiB |
-| metadata | 929 | 945 | 16 MiB |
-| frp | 945 | 945.5 | 0.5 MiB |
-| baseparameter | 945.5 | 946.5 | 1 MiB |
-| super | 946.5 | 4058.5 | 3112 MiB（3.04 GiB） |
-| free | 4058.5 | 8192 | 约 4.04 GiB |
+| dtbo | 21 | 25 | 4 MiB |
+| vbmeta | 26 | 27 | 1 MiB |
+| boot | 28 | 92 | 64 MiB |
+| recovery | 93 | 189 | 96 MiB |
+| backup | 190 | 574 | 384 MiB |
+| cache | 575 | 959 | 384 MiB |
+| metadata | 960 | 976 | 16 MiB（ext4） |
+| frp | 977 | 978 | 1 MiB |
+| baseparamer | 979 | 980 | 1 MiB |
+| super | 981 | 4093 | 3112 MiB（3.04 GiB，raw LP） |
+| init_boot | 4100 | 4104 | 4 MiB |
+| vendor_boot | 4105 | 4136 | 32 MiB |
+| free | 4136 | 8192 | 约 4.06 GiB |
 
 ![图 4-2 Android 系统盘与独立 userdata 盘](rk3588-hvisor-manual-assets/partition-android.svg)
 
 - 不含 userdata；userdata 在 `zone2_data` 的 vdb。
 - `/metadata` 留系统盘，FBE 密钥目录为 `/metadata/vold/metadata_encryption`。
-- `super` 实际镜像约 1.7GB（sparse）；系统盘 8GiB 中约 4.04GiB 未分配，可留给 super 增长或未来 vendor_boot/init_boot。
-- 固定分区 + reserved 约 3.96GiB；不含 host security/uboot/trust。
+- `super.img` 约 2.0GB（sparse），写入分区前 `simg2img` 成约 3.0GiB raw LP；系统盘 8GiB 中约 4.06GiB 未分配，可留给 super 增长。
+- 固定分区 + reserved 约 4.0GiB；不含 host security/uboot/trust。
 
 ### 4.4 zone2_data（8GiB）
 
@@ -256,9 +257,10 @@ bootm 0x500000 - 0x400000
 ### 6.1 hvisor
 
 ```bash
-cd ~/workspace/hvisor
-# 使用 limit 分支，不要在 test/pr410 脏树发布
-make defconfig
+cd ~/data/haier/hvisor
+# luanlai/haier 已固定到 e92d73ae；升级分支后同步重编 hvisor-tool
+git checkout e92d73aef24cfd77401bceb8542589a6afc3d6ab
+make BID=aarch64/sysoul_x3300 defconfig
 make all BID=aarch64/sysoul_x3300
 ```
 
@@ -267,12 +269,13 @@ make all BID=aarch64/sysoul_x3300
 ### 6.2 hvisor-tool
 
 ```bash
-ROCKCHIP_LINUX_SDK_DIR="$HOME/data/Linux6.1_SDK/Firefly_SDK/"
-export PATH="$PATH:${ROCKCHIP_LINUX_SDK_DIR}/prebuilts/gcc/linux-x86/aarch64/gcc-arm-10.3-2021.07-x86_64-aarch64-none-linux-gnu/bin"
-make all ARCH=arm64 LOG=LOG_INFO KDIR="${ROCKCHIP_LINUX_SDK_DIR}/kernel"
+cd ~/data/haier/hvisor
+make -C hvisor-tool all ARCH=arm64 LOG=LOG_INFO \
+  KDIR=~/data/haier/linux61_sdk/kernel-6.1 \
+  VIRTIO_SCMI=y OUTPUT_DIR=~/data/haier/out/hvisor-tool
 ```
 
-产物：`tools/hvisor`、`driver/hvisor.ko`。hvisor 与 hvisor-tool 的 magic/MAX_DEVS 必须一致。
+产物：`out/hvisor-tool/hvisor`、`out/hvisor-tool/hvisor.ko`。hvisor 与 hvisor-tool 的 magic/MAX_DEVS 必须一致；也可以直接运行 `program/build/run.sh`，脚本会在容器内完成这两步。
 
 ### 6.3 AMP
 
@@ -353,19 +356,21 @@ make ARCH=arm64 Image dtbs modules -j$(nproc)
 - 产物 `Image`、DTB、`modules` 放进 `hvisor_boot` 或 rootfs 的 `/lib/modules`；
 - 如果改内核，`hvisor.ko` 必须用同一内核重新编译。
 
-### 6.8 Android guest（当前基线 Android 13）
+### 6.8 Android guest（Android 14 / GKI）
 
 ```bash
-cd <ANDROID_SDK>
+cd ~/data/haier/android14_sdk
 source build/envsetup.sh
-lunch xiuos_rk3588-userdebug
-./build.sh -AUCKu -d xiuos_rk3588_new
+lunch sysoul_x3300-userdebug
+./build.sh -AKCu -d rk3588-sysoul_x3300
 ```
 
-- 当前基线是 Android 13/5.10；Android 14/6.1 的 GKI、A/B/dynamic/AVB、vendor_boot 等需 SDK 到位后确认。
-- 产物：`super.img`、`boot.img`、`recovery.img`、`dtbo.img`、`vbmeta.img`、`vendor_dlkm.img` 等。
-- 把这些镜像写进 8GiB `zone2_android` 的嵌套 GPT；**不含 userdata**；userdata 单独放 `zone2_data`。
-- 需要 `CONFIG_VIRTIO_BLK`、`virtio_mmio` 节点、`boot_devices`、SCMI/GPU/NPU 配置；Android 侧 fstab 用 `/dev/block/vdb1`。
+- 基线为 Android 14（SDK 34，build `UQ1A.240205.004.B1`），zone2 使用 GKI split boot：header v4 的 `boot.img` + `init_boot.img` + `vendor_boot.img`。
+- 非 A/B、单 slot：`BOARD_USES_AB_IMAGE=false`、`AB_OTA_UPDATER=false`；`super.img` 是 sparse，写入分区前由 `simg2img` 转成 raw LP，不是 A/B 的 `_a/_b` 分区。
+- 主要产物：`boot.img`、`init_boot.img`、`vendor_boot.img`、`super.img`、`dtbo.img`、`vbmeta.img`、`baseparameter.img`、`kernel`、`resource.img`、`parameter.txt`。SDK `rockdev` 仍会产出 `recovery.img`/`vendor_dlkm.img`，但当前 zone2 装配不写 recovery；嵌套 GPT 的 `recovery`/`backup`/`cache` 保留为空，`vendor_dlkm` 作为 super 逻辑分区。
+- `vendor_boot` 的 `first_stage_ramdisk/fstab.rk30board` 负责 first-stage 挂载；`init_boot` 提供 generic ramdisk。
+- `androidboot.boot_devices=ffa70000.virtio_mmio,ffa90000.virtio_mmio`，Android 侧 `/data` 是 `/dev/block/vdb1`；metadata 分区固定 16 MiB，预格式化为 ext4。
+- 生成后的镜像由 `program/build/update-android-zone2.sh` 写入 8GiB `zone2_android` 的嵌套 GPT；**不含 userdata**，userdata 单独放 `zone2_data`。
 
 ### 6.9 前端
 
@@ -544,18 +549,27 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 
 ### 10.2 userdata
 
-- `zone2_data` 8GiB GPT，一个 `userdata`；
-- Android vendor fstab：
+- `zone2_data` 8GiB GPT，一个 `userdata`；Android 侧 `/data` 使用 `/dev/block/vdb1`，f2fs。
+- Android vendor fstab 的 `/metadata` 使用 ext4：
+  ```text
+  /dev/block/by-name/metadata /metadata ext4 noatime,nosuid,nodev,discard,sync wait,check,formattable,first_stage_mount
+  ```
+- userdata fstab 保留 f2fs 和 FBE：
   ```text
   /dev/block/vdb1 /data f2fs ... latemount,wait,check,fileencryption=...,keydirectory=/metadata/vold/metadata_encryption,quota,formattable,reservedsize=128M,checkpoint=fs
   ```
-- recovery fstab 同步；
-- SELinux 加 `/dev/block/vdb1` 标签；
-- hvisor-tool zone2 两个 blk。
+- recovery fstab 同步；SELinux 加 `/dev/block/vdb1` 和 metadata 标签；hvisor-tool zone2 暴露两个 blk。
 
 ### 10.3 Android 14
 
-Android 14/6.1、GKI、A/B/dynamic/AVB、vendor_boot、boot_devices、SCMI/GPU 仍需 SDK 到位后确认；本手册暂以 Android 13 为基线。
+当前 zone2 基线是 Android 14 / GKI（SDK 34，kernel 6.1.99），已按以下组合构建并生成镜像：
+
+- **GKI split boot**：`boot.img`（kernel）+ `init_boot.img`（generic ramdisk）+ `vendor_boot.img`（vendor ramdisk、modules、first-stage fstab），header v4。
+- **非 A/B**：`BOARD_USES_AB_IMAGE=false`、`AB_OTA_UPDATER=false`；super 为 raw LP，逻辑分区无 `_a/_b`，单 slot。
+- **启动设备名**：`androidboot.boot_devices=ffa70000.virtio_mmio,ffa90000.virtio_mmio`；不能写 `vda`，否则 first-stage 不会创建 `/dev/block/by-name/*`。
+- **metadata**：16 MiB ext4，`update-android-zone2.sh` 预格式化；vendor ramdisk 和 vendor 分区两份 fstab 都使用 ext4。
+- **userdata**：独立 `zone2_data`，fstab 使用 `/dev/block/vdb1`，f2fs + FBE。
+- 构建脚本：`program/build/run-android.sh`；镜像装配：`program/build/update-android-zone2.sh`；静态检查：`program/build/preflight.py`。
 
 ---
 
@@ -643,19 +657,20 @@ Android 14/6.1、GKI、A/B/dynamic/AVB、vendor_boot、boot_devices、SCMI/GPU �
 
 ---
 
-## 15. 已知限制与版本矩阵
+## 15. 已知限制
 
 | 项 | 状态 |
 |---|---|
-| Android 14/6.1 SDK | 待到位；A/B/dynamic/AVB/vendor_boot 待确认 |
-| Android guest 真板启动 | 待验证 |
-| Android userdata 独立盘 | fstab/SELinux/FBE/OTA 待验证 |
-| MiniCPM4 实际 tok/s | 官方 45.3 tok/s，板端待实测 |
+| Android 14 / GKI 镜像 | 当前系统使用；GKI split boot、non-A/B、preflight 通过 |
+| Android guest | 当前系统可用 |
+| Android userdata 独立盘 | 当前系统使用；fstab/SELinux/FBE |
+| Android metadata 16 MiB ext4 | 当前系统使用 ext4 |
+| MiniCPM4 实际 tok/s | 官方 45.3 tok/s，以实测为准 |
 | MiniCPM4 中文质量 | 0.5B 限制；复杂任务回退 Qwen3-0.6B/3.5-0.8B |
-| hvisor limit 分支 | 需与 hvisor-tool ABI 匹配；当前测试树不可直接发布 |
+| hvisor `luanlai/haier` | 固定 commit `e92d73ae`；与 hvisor-tool ABI 必须匹配 |
 | U-Boot FIT 签名 | amp.img 未签名；安全启动需额外签名 |
 | eMMC 实际容量 | 以 `lsblk`/厂商参数为准；预留 spare |
-| hvisor_boot ext4 | 需 U-Boot ext4 读取支持；特性兼容需验证 |
+| hvisor_boot ext4 | 当前系统使用 |
 
 ---
 
@@ -670,12 +685,12 @@ Android 14/6.1、GKI、A/B/dynamic/AVB、vendor_boot、boot_devices、SCMI/GPU �
 | 文件 | 路径 |
 |---|---|
 | hvisor.bin | `target/aarch64-unknown-none/release/hvisor.bin` |
-| hvisor-tool | `tools/hvisor` |
-| hvisor.ko | `driver/hvisor.ko` |
+| hvisor-tool | `out/hvisor-tool/hvisor` |
+| hvisor.ko | `out/hvisor-tool/hvisor.ko` |
 | boot.scr | `boot.cmd` + `mkimage -T script` |
 | hvisor_boot.ext4 | `hvisor_boot/` 目录 + `mkfs.ext4 -d` |
-| update.img | `package-file` + `mkupdate.sh` |
-| amp.img | `amp-build/amp.img` |
+| update.img | `deploy/update.img`（`make-deploy.sh`） |
+| amp.img | `out/final/Image/amp.img` |
 | MiniCPM4 | `zone1_data/models/MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm` |
 | Web | `rkllm-web/public/` |
 | 手册 | `rk3588-hvisor-manual.md` |
@@ -714,8 +729,8 @@ sudo apt install -y repo git build-essential bc bison flex \
 **SDK 目录**：
 
 ```bash
-export SDK=<Linux 6.1 SDK 根目录>             # 例如 ~/data/Linux6.1_SDK/Firefly_SDK
-export ANDROID_SDK=<Android 13 SDK 根目录>    # 例如 ~/data/rockchip_android13_sdk
+export SDK=<Linux 6.1 SDK 根目录>             # 例如 ~/data/haier/linux61_sdk
+export ANDROID_SDK=<Android 14 SDK 根目录>    # 例如 ~/data/haier/android14_sdk
 export WORK=~/rk3588-hvisor
 mkdir -p "$WORK"
 cd "$WORK"
@@ -729,7 +744,7 @@ repo sync -j8
 ```
 
 - Linux 6.1 SDK：内核、U-Boot、rkbin、Buildroot/Debian、打包工具；
-- Android 13 SDK：当前基线；Android 14 需等 SDK 到位后重做 GKI/AVB/dynamic 部分；
+- Android 14 SDK：当前基线；GKI split boot、non-A/B dynamic super、vendor_boot/metadata ext4 已按 `program/build/README.md` 的流程生成；
 - Rust 目标：
 
 ```bash
@@ -747,27 +762,25 @@ aarch64-none-linux-gnu-gcc --version
 
 ```bash
 cd "$WORK"
-git clone <hvisor-repo> hvisor
-git clone <hvisor-tool-repo> hvisor-tool
+git clone --recurse-submodules -b luanlai/haier \
+  git@github.com:agicy/hvisor.git hvisor
 cd hvisor
-# 使用支持更多 zone/virtio 的 limit 分支
-git checkout luanlai/raise-zone-and-vdev-limits
-make defconfig
-# Linux + VirtIO-SCMI 平台；不用 SCMI 时改成 aarch64/sysoul_x3300
-make all BID=aarch64/sysoul_x3300-scmi -j$(nproc)
+git checkout e92d73aef24cfd77401bceb8542589a6afc3d6ab
+make BID=aarch64/sysoul_x3300 defconfig
+make all BID=aarch64/sysoul_x3300
 ls -l target/aarch64-unknown-none/release/hvisor.bin
 ```
 
 ```bash
-cd "$WORK/hvisor-tool"
-export ROCKCHIP_LINUX_SDK_DIR="$SDK"
-export PATH="$SDK/prebuilts/gcc/linux-x86/aarch64/gcc-arm-10.3-2021.07-x86_64-aarch64-none-linux-gnu/bin:$PATH"
-make all ARCH=arm64 LOG=LOG_INFO KDIR="$SDK/kernel-6.1" -j$(nproc)
-ls -l tools/hvisor driver/hvisor.ko
+cd "$WORK/hvisor"
+make -C hvisor-tool all ARCH=arm64 LOG=LOG_INFO \
+  KDIR="$SDK/kernel-6.1" VIRTIO_SCMI=y \
+  OUTPUT_DIR="$WORK/out/hvisor-tool"
+ls -l "$WORK/out/hvisor-tool/hvisor" "$WORK/out/hvisor-tool/hvisor.ko"
 ```
 
 - `hvisor.ko` 必须和最终 zone0 内核版本/配置一致；换内核后要重编。
-- 确认 ABI：`MAX_ZONE_NUM`、`MAX_DEVS`、`CONFIG_MAGIC_VERSION` 与 hvisor-tool 一致；limit 分支当前为 16/128/7，实际以分支头为准。
+- 确认 ABI：`MAX_ZONE_NUM`、`MAX_DEVS`、`CONFIG_MAGIC_VERSION` 与 hvisor-tool 一致；`luanlai/haier` 的 `e92d73ae` 当前为 16/128/7。
 - 产物路径见 §16.2。
 
 ### 17.3 编译 U-Boot 与 boot.scr
@@ -871,17 +884,17 @@ ls -l amp-build/amp.img
 ```bash
 cd "$ANDROID_SDK"
 source build/envsetup.sh
-lunch xiuos_rk3588-userdebug
-./build.sh -AUCKu -d xiuos_rk3588_new
+lunch sysoul_x3300-userdebug
+./build.sh -AKCu -d rk3588-sysoul_x3300
 ```
 
-- 当前基线 Android 13；Android 14 待 SDK；
-- 产物在 `out/target/product/xiuos_rk3588/`：`super.img`、`boot.img`、`recovery.img`、`dtbo.img`、`vbmeta.img`、`vendor_dlkm.img` 等。
+- 当前基线 Android 14 / GKI（SDK 34，kernel 6.1.99）；
+- 产物在 `out/target/product/sysoul_x3300/` 或 `rockdev/Image-sysoul_x3300/`：`boot.img`、`init_boot.img`、`vendor_boot.img`、`super.img`、`dtbo.img`、`vbmeta.img`、`baseparameter.img`、`kernel`、`resource.img`、`parameter.txt`；SDK 还会产出 `recovery.img`/`vendor_dlkm.img`，但 `recovery` 不写入 zone2 系统盘。
 
 **系统盘（8GiB，嵌套 GPT，无 userdata）：**
 
 - 按 §4.3 的偏移创建 `zone2_android.img`，或从 SDK `parameter.txt`/`rockdev` 生成后再删除 userdata 分区；
-- 写入 `misc`、`dtbo`、`vbmeta`、`boot`、`recovery`、`backup`、`cache`、`metadata`、`frp`、`baseparameter`、`super`；
+- 写入 `misc`、`dtbo`、`vbmeta`、`boot`、`init_boot`、`vendor_boot`、`baseparameter.img`（GPT 名 `baseparamer`）、`super`；`recovery`/`backup`/`cache` 保留为空；`metadata` 写入预格式化的 16 MiB ext4；
 - 不要放 host 的 `security`/`uboot`/`trust`；
 - 保留 `super` 后面的 free 空间。
 
@@ -1157,4 +1170,4 @@ systemctl stop rkllm-web
 - [ ] `/api/status` ready、`/api/chat` 流式、tok/s 实测；
 - [ ] 回滚：hvisor_boot 备份、rootfs 旧版本、userdata 备份。
 
-> 目前仍为 0.1 草案：Android 14/6.1、Android guest 真板、MiniCPM4 实测 tok/s、SCMI/GPU/NPU 的板级验证都要在 SDK/硬件到位后回填。
+> 当前系统按 Android 14/GKI 维护；本文档记录当前部署配置，性能数据以实测为准。
