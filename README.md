@@ -21,12 +21,16 @@ program/
 │   └── android14/                     # Android product/kernel 板级文件
 ├── inputs.md                          # 仓库外的大输入/预编译产物清单
 └── build/
-    ├── Dockerfile                     # Ubuntu 22.04.5，非 root 构建
-    ├── Dockerfile.extract             # 最小解压镜像（含 Python 2.7/7z）
-    ├── extract-sdks.sh                # 宿主机入口：容器内解压两套 SDK
+    ├── Dockerfile                     # 单一 Ubuntu 22.04 镜像（解压/编译/打包/AMP 依赖）
+    ├── extract-sdks.sh                # 宿主机入口：解压阶段
     ├── extract-sdks-in-container.sh   # 容器内解压 repo/bundle/分卷
-    ├── run.sh                         # 宿主机侧 overlay + docker run
-    ├── build-in-container.sh          # 容器内构建与产物收集
+    ├── run.sh / run-android.sh        # 宿主机入口：Linux / Android 编译阶段
+    ├── build-in-container.sh          # 容器内编译（linux|android）
+    ├── package.sh                     # 宿主机入口：打包阶段
+    ├── package-in-container.sh        # 容器内打包 rootfs/hvisor_boot/update.img
+    ├── fetch-inputs.sh                # 宿主机入口：外部输入准备
+    ├── fetch-inputs-in-container.sh   # 容器内解包 prebuilt-inputs.zip/准备输入
+    ├── make-*.sh                      # 各子步骤脚本
     └── network/                       # zone0/zone1/zone2 网络脚本
 ```
 
@@ -51,7 +55,7 @@ program/
 ## 重建顺序
 
 ```bash
-# 0. 解压 SDK（在 Ubuntu 22.04 容器内完成，宿主机无需 Python 2.7）
+# 0. 解压 SDK（在统一 Ubuntu 22.04 容器内完成，宿主机无需 Python 2.7）
 program/build/extract-sdks.sh
 
 # 1. 新解压 SDK 后先刷入板级文件（extract-sdks.sh 已自动执行；手动解压时再跑）
@@ -59,19 +63,17 @@ LINUX_SDK=~/data/haier/linux61_sdk \
 ANDROID_SDK=~/data/haier/android14_sdk \
 program/sdk-patches/apply.sh
 
-# 2. 准备外部输入（模型/runtime/amp/trust/parameter/zone1-python 等）
+# 2. 准备外部输入（模型/runtime/parameter/zone1-python 等）
 program/build/fetch-inputs.sh
 
-# 3. hvisor + Linux + U-Boot + hvisor-tool + zone DTB
+# 3. 编译 Linux / hvisor / U-Boot / hvisor-tool / DTB / AMP
 program/build/run.sh
 
-# 4. Android 14 GKI 产物
+# 4. 编译 Android 14 GKI 产物
 program/build/run-android.sh
 
-# 5. zone2 Android 镜像、rootfs、hvisor_boot、deploy
-program/build/update-android-zone2.sh
-program/build/make-rootfs.sh
-program/build/make-deploy.sh
+# 5. 打包阶段：zone2 镜像装配 + rootfs + hvisor_boot + deploy
+program/build/package.sh
 ```
 
 

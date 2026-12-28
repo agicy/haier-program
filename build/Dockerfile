@@ -29,6 +29,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1-mesa-dev libglu1-mesa-dev libxml2-utils xsltproc \
     gperf ccache squashfs-tools pngcrush lzop schedtool dos2unix dwarves \
     fontconfig zlib1g-dev \
+    gcc-arm-none-eabi libnewlib-arm-none-eabi scons \
     && rm -rf /var/lib/apt/lists/*
 
 # Firefly's old repo wrapper has #!/usr/bin/env python and needs Python 2.7.
@@ -58,9 +59,12 @@ RUN rustup toolchain install nightly-2026-11-01 --profile minimal \
       --component rustfmt --component clippy --component rust-analyzer
 
 COPY --chown=builder:builder build-in-container.sh /usr/local/bin/build-in-container.sh
-COPY --chown=builder:builder build-android-in-container.sh /usr/local/bin/build-android-in-container.sh
 COPY --chown=builder:builder extract-sdks-in-container.sh /usr/local/bin/extract-sdks-in-container.sh
+COPY --chown=builder:builder fetch-inputs-in-container.sh /usr/local/bin/fetch-inputs-in-container.sh
+COPY --chown=builder:builder package-in-container.sh /usr/local/bin/package-in-container.sh
+COPY --chown=builder:builder vendor_ramdisk_modules.zone2.load vendor_modules.zone2.load /usr/local/share/
 COPY --chown=builder:builder network /opt/network
-RUN chmod +x /usr/local/bin/build-in-container.sh /usr/local/bin/build-android-in-container.sh /usr/local/bin/extract-sdks-in-container.sh /opt/network/*.sh
+RUN chmod +x /usr/local/bin/build-in-container.sh /usr/local/bin/extract-sdks-in-container.sh /usr/local/bin/fetch-inputs-in-container.sh /usr/local/bin/package-in-container.sh /opt/network/*.sh
 
 ENTRYPOINT ["/usr/local/bin/build-in-container.sh"]
+CMD ["linux"]

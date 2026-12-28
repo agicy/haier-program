@@ -2030,7 +2030,7 @@ mkdir -p &quot;$WORK/sdk_origin/linux61&quot; &quot;$WORK/sdk_origin/android14&q
 <p><strong>容器内一键解压（推荐；宿主机无需 Python 2.7）</strong>：</p>
 <pre><code class="language-bash">&quot;$WORK/program/build/extract-sdks.sh&quot;
 </code></pre>
-<p>脚本使用 <code>program/build/Dockerfile.extract</code>（Ubuntu 22.04.5，含 <code>python2.7</code>/<code>python3</code>/<code>7z</code>/<code>git</code>）完成 Linux 6.1 与 Android 14 SDK 的 md5 校验、分卷解压、<code>repo sync -l</code>、4 个 bundle 升级和 <code>.chips</code> 软链，最后自动执行 <code>sdk-patches/apply.sh</code>（<code>APPLY=0</code> 可跳过）。目标目录必须为空，否则脚本拒绝覆盖。</p>
+<p>脚本使用单一镜像 <code>hvisor-builder:22.04</code>（<code>program/build/Dockerfile</code>，含 <code>python2.7</code>/<code>python3</code>/<code>7z</code>/<code>git</code>/<code>gcc-arm-none-eabi</code>/<code>scons</code> 以及打包工具）完成 Linux 6.1 与 Android 14 SDK 的 md5 校验、分卷解压、<code>repo sync -l</code>、4 个 bundle 升级和 <code>.chips</code> 软链，最后自动执行 <code>sdk-patches/apply.sh</code>（<code>APPLY=0</code> 可跳过）。目标目录必须为空，否则脚本拒绝覆盖。</p>
 <p>下面是不使用容器时的手动命令（需要宿主机有 <code>python2.7</code> 和 <code>python3</code>）。<code>.repo</code> 分卷中只有 repo 元数据和 git 对象；<code>repo sync -l</code>（<code>-l</code> 表示只从本地对象库读取，不联网）负责按 manifest 检出各项目的工作树，跳过它就不会有 <code>kernel-6.1</code>/<code>u-boot</code>/<code>device</code> 等源码目录，后续 bundle 也无法应用。</p>
 <p><strong>Linux 6.1 SDK 解压</strong>（校验 → 解 <code>.repo</code> 分卷 → 本地 <code>repo sync</code> → 顺序应用 4 个升级 bundle → 建芯片软链）：</p>
 <pre><code class="language-bash">set -euo pipefail
@@ -2078,7 +2078,7 @@ python3 .repo/repo/repo sync -l   # Android 14 repo 需要 Python 3.5+；本地�
 <ul>
 <li>Linux 6.1 SDK：内核、U-Boot、rkbin、Buildroot/Debian、打包工具；最终版本 v1.3.0e；</li>
 <li>Android 14 SDK：当前基线（实际 kernel 6.1.99）；GKI split boot、non-A/B dynamic super、vendor_boot/metadata ext4 已按 <code>program/build/README.md</code> 的流程生成；</li>
-<li>解压后按 <code>program/inputs.md</code> 准备外部输入（模型、<code>librkllmrt.so</code>、<code>amp.img</code>、<code>MiniLoaderAll.bin</code> 等）；<code>program/build/run.sh</code> 首次会自动构建 <code>hvisor-builder:22.04.5</code> 镜像。</li>
+<li>解压后按 <code>program/inputs.md</code> 准备外部输入（模型、<code>librkllmrt.so</code>、<code>zone1-python</code> 等；<code>amp.img</code>、<code>trust.img</code>、<code>MiniLoaderAll.bin</code> 由编译阶段从 Linux SDK 生成）；<code>program/build/run.sh</code> 首次会自动构建 <code>hvisor-builder:22.04</code> 镜像；编译与打包已拆成独立阶段（<code>run.sh</code> / <code>run-android.sh</code> / <code>package.sh</code>）。</li>
 </ul>
 <p><strong>Rust 工具链</strong>（hvisor 的 <code>rust-toolchain.toml</code> 固定 <code>nightly-2026-11-01</code>）：</p>
 <pre><code class="language-bash">export PATH=&quot;$HOME/.cargo/bin:$PATH&quot;
@@ -2132,7 +2132,7 @@ scripts/kconfig/merge_config.sh .config configs/rk-amp.config
 make -j$(nproc)
 </code></pre>
 <ul>
-<li>U-Boot 产物：<code>uboot.img</code>；<code>trust.img</code>、<code>misc.img</code> 用 SDK/rkbin 对应产物；loader 用 <code>rkbin</code> 的 loader。</li>
+<li>U-Boot 产物：<code>uboot.img</code>；<code>trust.img</code> 由编译阶段用 SDK/rkbin 的 <code>trust_merger</code> 生成；<code>MiniLoaderAll.bin</code> 由 U-Boot TPL/SPL + SDK/rkbin 的 <code>boot_merger</code> 生成（<code>build-in-container.sh</code>）；<code>misc.img</code> 用 SDK/rkbin 对应产物。</li>
 <li><code>hvisor_boot</code> 的 ext4 分区号要填对（本方案通常是 <code>mmc 0:5</code>，以 <code>sgdisk -p</code> 为准）。</li>
 <li>生成 <code>boot.scr</code>：</li>
 </ul>

@@ -316,7 +316,7 @@ scripts/kconfig/merge_config.sh .config configs/rk-amp.config
 make -j$(nproc)
 ```
 
-- `uboot.img` 来自 U-Boot 构建；`trust.img`/`misc.img` 用 SDK/rkbin 对应产物；loader 用 `rkbin` 的 loader。
+- `uboot.img` 来自 U-Boot 构建；`trust.img` 由编译阶段用 SDK/rkbin 的 `trust_merger` 生成；`MiniLoaderAll.bin` 由 U-Boot TPL/SPL + SDK/rkbin 的 `boot_merger` 生成（`build-in-container.sh`）；`misc.img` 用 SDK/rkbin 对应产物。
 - `boot.cmd`：
   ```text
   ext4load mmc 0:<hvisor_boot_part> 0x500000 hvisor.bin
@@ -752,7 +752,7 @@ mkdir -p "$WORK/sdk_origin/linux61" "$WORK/sdk_origin/android14"
 "$WORK/program/build/extract-sdks.sh"
 ```
 
-脚本使用 `program/build/Dockerfile.extract`（Ubuntu 22.04.5，含 `python2.7`/`python3`/`7z`/`git`）完成 Linux 6.1 与 Android 14 SDK 的 md5 校验、分卷解压、`repo sync -l`、4 个 bundle 升级和 `.chips` 软链，最后自动执行 `sdk-patches/apply.sh`（`APPLY=0` 可跳过）。目标目录必须为空，否则脚本拒绝覆盖。
+脚本使用单一镜像 `hvisor-builder:22.04`（`program/build/Dockerfile`，含 `python2.7`/`python3`/`7z`/`git`/`gcc-arm-none-eabi`/`scons` 以及打包工具）完成 Linux 6.1 与 Android 14 SDK 的 md5 校验、分卷解压、`repo sync -l`、4 个 bundle 升级和 `.chips` 软链，最后自动执行 `sdk-patches/apply.sh`（`APPLY=0` 可跳过）。目标目录必须为空，否则脚本拒绝覆盖。
 
 下面是不使用容器时的手动命令（需要宿主机有 `python2.7` 和 `python3`）。`.repo` 分卷中只有 repo 元数据和 git 对象；`repo sync -l`（`-l` 表示只从本地对象库读取，不联网）负责按 manifest 检出各项目的工作树，跳过它就不会有 `kernel-6.1`/`u-boot`/`device` 等源码目录，后续 bundle 也无法应用。
 
@@ -810,7 +810,7 @@ LINUX_SDK="$SDK" ANDROID_SDK="$ANDROID_SDK" \
 
 - Linux 6.1 SDK：内核、U-Boot、rkbin、Buildroot/Debian、打包工具；最终版本 v1.3.0e；
 - Android 14 SDK：当前基线（实际 kernel 6.1.99）；GKI split boot、non-A/B dynamic super、vendor_boot/metadata ext4 已按 `program/build/README.md` 的流程生成；
-- 解压后按 `program/inputs.md` 准备外部输入（模型、`librkllmrt.so`、`amp.img`、`MiniLoaderAll.bin` 等）；`program/build/run.sh` 首次会自动构建 `hvisor-builder:22.04.5` 镜像。
+- 解压后按 `program/inputs.md` 准备外部输入（模型、`librkllmrt.so`、`zone1-python` 等；`amp.img`、`trust.img`、`MiniLoaderAll.bin` 由编译阶段从 Linux SDK 生成）；`program/build/run.sh` 首次会自动构建 `hvisor-builder:22.04` 镜像；编译与打包已拆成独立阶段（`run.sh` / `run-android.sh` / `package.sh`）。
 
 **Rust 工具链**（hvisor 的 `rust-toolchain.toml` 固定 `nightly-2026-11-01`）：
 
@@ -875,7 +875,7 @@ scripts/kconfig/merge_config.sh .config configs/rk-amp.config
 make -j$(nproc)
 ```
 
-- U-Boot 产物：`uboot.img`；`trust.img`、`misc.img` 用 SDK/rkbin 对应产物；loader 用 `rkbin` 的 loader。
+- U-Boot 产物：`uboot.img`；`trust.img` 由编译阶段用 SDK/rkbin 的 `trust_merger` 生成；`MiniLoaderAll.bin` 由 U-Boot TPL/SPL + SDK/rkbin 的 `boot_merger` 生成（`build-in-container.sh`）；`misc.img` 用 SDK/rkbin 对应产物。
 - `hvisor_boot` 的 ext4 分区号要填对（本方案通常是 `mmc 0:5`，以 `sgdisk -p` 为准）。
 - 生成 `boot.scr`：
 

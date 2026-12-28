@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-# Host-side launcher.
-#
-# Default mode mounts the Linux SDK read-only and builds out-of-tree.
-# SDK_MODE=overlay mounts a host-side overlay first (for vendor scripts that
-# insist on writing into the source tree).
-#
+# Host-side launcher for the compile stage (Linux/hvisor/U-Boot/AMP).
+# The SDK is mounted through a host-side overlay so source writes go to
+# program/build/overlay/upper.  Packaging is a separate stage: package.sh.
 # The container always runs as the invoking UID/GID (never root).
 set -euo pipefail
 
@@ -13,14 +10,13 @@ HAIER_DIR="$(cd "$PROG_DIR/../.." && pwd)"
 SDK="${SDK:-$HAIER_DIR/linux61_sdk}"
 HV="${HV:-$HAIER_DIR/hvisor}"
 OUT="${OUT:-$HAIER_DIR/out}"
-MODEL_DIR="${MODEL_DIR:-/home/luanlai/workspace/rkllm-deploy/models}"
+MODEL_DIR="${MODEL_DIR:-$OUT/model}"
 SDK_MODE="${SDK_MODE:-overlay}"
 OVL="${OVL:-$PROG_DIR/overlay}"
 UPPER="$OVL/upper"
 WORK="$OVL/work"
 MERGED="$OVL/merged"
-IMAGE="${IMAGE:-hvisor-builder:22.04.5}"
-DEPLOY="${DEPLOY:-1}"
+IMAGE="${IMAGE:-hvisor-builder:22.04}"
 UID_HOST="$(id -u)"
 GID_HOST="$(id -g)"
 
@@ -98,25 +94,18 @@ docker run --rm -i \
     --user "$UID_HOST:$GID_HOST" \
     -v "$SDK_HOST:/sdk:$SDK_MOUNT_MODE" \
     -v "$HV:/src/hvisor:rw" \
+    -v "$PROG_DIR/..:/program:ro" \
     -v "$PROG_DIR/build-in-container.sh:/usr/local/bin/build-in-container.sh:ro" \
     -v "$OUT:/out:rw" \
     -v "$MODEL_DIR:/input/model:ro" \
     -v "$PROG_DIR/network:/opt/network:ro" \
-    -v "$HOME/.cargo:/home/builder/.cargo:rw" \
     -e SDK=/sdk \
     -e HV=/src/hvisor \
+    -e PROG=/program \
     -e OUT=/out \
     -e HOME=/home/builder \
     -e CARGO_HOME=/home/builder/.cargo \
-    -e CARGO_NET_OFFLINE=true \
-    "$IMAGE"
+    --entrypoint /bin/bash \
+    "$IMAGE" /usr/local/bin/build-in-container.sh linux
 
-# Host-side packaging steps need fdtput/debugfs/mkfs.ext4 and the rootfs
-# image. They also build the external zone0/zone1 initramfs from
-# program/initramfs and patch the initrd windows into the DTBs.
-export HAIER="$HAIER_DIR" OUT="$OUT" HV="$HV"
-"$PROG_DIR/make-hvisor-boot.sh"
-
-if [ "$DEPLOY" = "1" ]; then
-    "$PROG_DIR/make-deploy.sh"
-fi
+echo "linux compile stage finished; run program/build/package.sh to package"

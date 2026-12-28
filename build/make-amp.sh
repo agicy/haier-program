@@ -2,13 +2,15 @@
 # Build the RK3588 MCU AMP image from the RT-Thread sources in the Linux SDK.
 #
 # Inputs: $SDK/rtos/bsp/rockchip/rk3588-mcu + $SDK/rtos/bsp/rockchip/common +
-# $SDK/hal, bare-metal arm-none-eabi GCC (default $HAIER/toolchains/arm-none-eabi
-# or /tmp/arm-none-eabi, override with ARM_NONE_EABI) and scons
-# (python3 -m pip install --user scons).
+# $SDK/hal, bare-metal arm-none-eabi GCC from PATH or ARM_NONE_EABI, and scons.
+# Both GCC and scons are installed in the builder image; no host toolchain
+# path is searched.
 #
 # AMP_PREBUILT=1 copies $AMP_BUILD_DIR/amp.img instead (legacy fallback).
 set -eu
 
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+AMP_ITS="${AMP_ITS:-$SCRIPT_DIR/amp/amp.its}"
 HAIER="${HAIER:-$HOME/data/haier}"
 OUT="${OUT:-$HAIER/out}"
 DEST="$OUT/final/Image/amp.img"
@@ -27,13 +29,8 @@ SDK="${SDK:-$HAIER/linux61_sdk}"
 RTT_BSP="$SDK/rtos/bsp/rockchip"
 MKDIR="$RTT_BSP/tools/mkimage"
 
-if [ -z "${ARM_NONE_EABI:-}" ]; then
-    for d in "$HAIER/toolchains/arm-none-eabi" "/tmp/arm-none-eabi"; do
-        if [ -x "$d/bin/arm-none-eabi-gcc" ]; then
-            ARM_NONE_EABI="$d"
-            break
-        fi
-    done
+if [ -z "${ARM_NONE_EABI:-}" ] && command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    ARM_NONE_EABI="$(dirname "$(dirname "$(command -v arm-none-eabi-gcc)")")"
 fi
 EABI="${ARM_NONE_EABI:-}"
 
@@ -62,7 +59,7 @@ PATH="$HOME/.local/bin:$PATH" \
 scons -j"${JOBS:-8}"
 
 cp -f rtthread.bin Image/rtt.bin
-cp -f "$HAIER/program/build/amp/amp.its" Image/amp.its
+cp -f "$AMP_ITS" Image/amp.its
 cd Image
 "$MKDIR" -f amp.its -E -p 0xe00 amp.img
 install -m 0644 amp.img "$DEST"

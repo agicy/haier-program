@@ -25,7 +25,19 @@ CONFIGS = OUT / "hvisor-tool" / "rootfs-configs"
 DTC = os.environ.get("DTC", "dtc")
 DEBUGFS = os.environ.get("DEBUGFS", "debugfs")
 SGDISK = os.environ.get("SGDISK", "sgdisk")
-RKIMAGE = os.environ.get("RKIMAGE", "/home/luanlai/data/haier/android14_sdk/RKTools/linux/Linux_Pack_Firmware/rockdev/rkImageMaker")
+RKIMAGE = os.environ.get("RKIMAGE", "")
+if not RKIMAGE:
+    for _base in (os.environ.get("HAIER"), os.environ.get("ANDROID_SDK")):
+        if not _base:
+            continue
+        _candidate = Path(_base) / (
+            "android14_sdk/RKTools/linux/Linux_Pack_Firmware/rockdev/rkImageMaker"
+            if _base == os.environ.get("HAIER")
+            else "RKTools/linux/Linux_Pack_Firmware/rockdev/rkImageMaker"
+        )
+        if _candidate.is_file():
+            RKIMAGE = str(_candidate)
+            break
 
 failures: list[str] = []
 warnings: list[str] = []

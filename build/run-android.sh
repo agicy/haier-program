@@ -8,7 +8,7 @@ PROG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HAIER_DIR="$(cd "$PROG_DIR/../.." && pwd)"
 SDK="${ANDROID_SDK:-$HAIER_DIR/android14_sdk}"
 OUT="${ANDROID_OUT:-$HAIER_DIR/android-out}"
-IMAGE="${IMAGE:-hvisor-builder:22.04.5}"
+IMAGE="${IMAGE:-hvisor-builder:22.04}"
 OVL="$OUT/overlay"
 UPPER="$OVL/upper"
 WORK="$OVL/work"
@@ -18,7 +18,7 @@ GID_HOST="$(id -g)"
 
 [ -d "$SDK" ] || { echo "Android SDK not found: $SDK" >&2; exit 1; }
 docker image inspect "$IMAGE" >/dev/null 2>&1 || {
-    echo "missing $IMAGE; run program/build/run.sh first or docker build" >&2
+    echo "missing $IMAGE; run program/build/extract-sdks.sh, program/build/run.sh or docker build" >&2
     exit 1
 }
 mkdir -p "$OUT/out" "$UPPER" "$WORK" "$MERGED"
@@ -62,14 +62,14 @@ docker run --rm -i \
     -v "$MERGED:/android-sdk:rw" \
     -v "$OUT/out:/android-sdk/out:rw" \
     -v "$OUT:/android-out:rw" \
-    -v "$PROG_DIR/build-android-in-container.sh:/usr/local/bin/build-android-in-container.sh:ro" \
+    -v "$PROG_DIR/build-in-container.sh:/usr/local/bin/build-in-container.sh:ro" \
     -v "$PROG_DIR/vendor_ramdisk_modules.zone2.load:/usr/local/share/vendor_ramdisk_modules.zone2.load:ro" \
     -v "$PROG_DIR/vendor_modules.zone2.load:/usr/local/share/vendor_modules.zone2.load:ro" \
     -e ANDROID_SDK=/android-sdk \
     -e ANDROID_OUT=/android-out \
     -e ANDROID_BUILD_ARGS="${ANDROID_BUILD_ARGS:-}" \
-    --entrypoint /usr/local/bin/build-android-in-container.sh \
-    "$IMAGE"
+    --entrypoint /bin/bash \
+    "$IMAGE" /usr/local/bin/build-in-container.sh android
 
 # Copy final images out of the overlay upper into the extra output dir.
 mkdir -p "$OUT/rockdev" "$OUT/Image"

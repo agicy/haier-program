@@ -28,12 +28,10 @@ BOOT_TREE="$OUT/hvisor_boot-tree"
 CONFIGS="$HV/platform/aarch64/sysoul_x3300/configs"
 MODEL_FILE="${MODEL_FILE:-$OUT/model/MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm}"
 PY_PAYLOAD="${PY_PAYLOAD:-$OUT/rootfs/zone1-python}"
-RKLLM_DEPLOY="${RKLLM_DEPLOY:-$HOME/workspace/rkllm-deploy}"
-RKLLM_LIB="${RKLLM_LIB:-$RKLLM_DEPLOY/zone1-bundle/demo_Linux_aarch64/lib/librkllmrt.so}"
-CLKSET_CC="${CLKSET_CC:-$HOME/data/Linux6.1_SDK/Firefly_SDK/prebuilts/gcc/linux-x86/aarch64/gcc-arm-10.3-2021.07-x86_64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-gcc}"
-# fetch-inputs.sh stages the runtime under out/rkllm; prefer it when present.
-[ -f "$RKLLM_LIB" ] || [ ! -f "$OUT/rkllm/librkllmrt.so" ] || \
-    RKLLM_LIB="$OUT/rkllm/librkllmrt.so"
+# fetch-inputs.sh stages the runtime under out/rkllm; no host path fallback.
+RKLLM_LIB="${RKLLM_LIB:-$OUT/rkllm/librkllmrt.so}"
+# The container package stage exports CLKSET_CC from the mounted Linux SDK.
+CLKSET_CC="${CLKSET_CC:-}"
 OVERLAY="$PROG/build/rootfs-overlay.py"
 SVC="$PROG/build/services"
 NET="$PROG/build/network"
@@ -160,7 +158,8 @@ python3 "$OVERLAY" --image "$Z1" --source "$S1/usr/local/bin" \
 # 5. Build the static SCMI clock helper used by hvisor-dclk.service, then
 #    install the split systemd services, zone0 bridge/taps and zone1 DHCP +
 #    RKLLM web service, and refresh the boot tree/zone0 initrd windows.
-[ -x "$CLKSET_CC" ] || die "missing aarch64 compiler: $CLKSET_CC"
+[ -n "$CLKSET_CC" ] && [ -x "$CLKSET_CC" ] || \
+    die "missing aarch64 compiler: set CLKSET_CC (run package.sh inside the builder image)"
 "$CLKSET_CC" -static -O2 -s -o "$OUT/hvisor-tool/clkset" \
     "$PROG/build/services/clkset.c"
 ROOTFS_IMG="$Z0" ZONE1_ROOTFS_IMG="$Z1" \

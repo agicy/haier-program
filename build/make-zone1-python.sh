@@ -1,8 +1,9 @@
 #!/bin/sh
 # Build the pure-Python Flask/gunicorn payload for the zone1 rootfs.
 #
-# Uses host pip with an explicit manylinux2014_aarch64 target so MarkupSafe's
-# native extension is the ARM64 build, not the host's x86_64 one.
+# Normally called inside hvisor-builder:22.04 by fetch-inputs.sh, so python3
+# and pip come from the image.  Uses an explicit manylinux2014_aarch64 target
+# so MarkupSafe's native extension is the ARM64 build, not the host's x86_64.
 set -eu
 
 HAIER="${HAIER:-$HOME/data/haier}"

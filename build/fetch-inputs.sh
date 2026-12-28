@@ -1,66 +1,65 @@
-#!/bin/sh
-# Populate out/ with the large/prebuilt inputs that are not kept in git.
-#
-# Local sources take precedence.  For a fresh machine set the matching *_URL
-# variable (curl is used); otherwise copy the files manually from the paths
-# documented in program/inputs.md.
-set -eu
+#!/usr/bin/env bash
+# Host-side launcher for staging the large/prebuilt inputs into out/.
+# The actual unzip/copy/curl/pip work runs inside hvisor-builder:22.04 so the
+# host only needs Docker (no host python/unzip/pip toolchain).
+set -euo pipefail
 
-HAIER="${HAIER:-$HOME/data/haier}"
+PROG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROG_ROOT="$(cd "$PROG_DIR/.." && pwd)"
+HAIER_DIR="$(cd "$PROG_DIR/../.." && pwd)"
+HAIER="${HAIER:-$HAIER_DIR}"
 OUT="${OUT:-$HAIER/out}"
-MODEL_NAME="${MODEL_NAME:-MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm}"
-MODEL_SRC="${MODEL_SRC:-$HOME/workspace/rkllm-deploy/models/$MODEL_NAME}"
-RKLLM_SRC="${RKLLM_SRC:-$HOME/workspace/rkllm-deploy/zone1-bundle/demo_Linux_aarch64/lib/librkllmrt.so}"
-MINILOADER_SRC="${MINILOADER_SRC:-$OUT/final/Image/MiniLoaderAll.bin}"
-TRUST_SRC="${TRUST_SRC:-$HAIER/linux61_sdk/rkbin/trust.img}"
+PREBUILT_ZIP="${PREBUILT_ZIP:-$HAIER/sdk_origin/prebuilt-inputs.zip}"
+IMAGE="${IMAGE:-hvisor-builder:22.04}"
+UID_HOST="$(id -u)"
+GID_HOST="$(id -g)"
 
-mkdir -p "$OUT/model" "$OUT/rkllm" "$OUT/final/Image"
+command -v docker >/dev/null || { echo "docker not found" >&2; exit 1; }
+mkdir -p "$OUT"
 
-copy_or_download() {
-    src="$1"; url="$2"; dst="$3"; what="$4"
-    mkdir -p "$(dirname "$dst")"
-    if [ -n "$src" ] && [ -f "$src" ]; then
-        [ "$src" -ef "$dst" ] || install -m 0644 "$src" "$dst"
-        echo "$what: $dst"
-        return 0
+if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    docker build \
+        --build-arg UID="$UID_HOST" \
+        --build-arg GID="$GID_HOST" \
+        -t "$IMAGE" "$PROG_DIR"
+fi
+
+extra_mounts=()
+zip_ctr="$PREBUILT_ZIP"
+case "$PREBUILT_ZIP" in
+    "$HAIER/sdk_origin"/*)
+        rel="${PREBUILT_ZIP#"$HAIER/sdk_origin"/}"
+        extra_mounts+=(-v "$HAIER/sdk_origin:/haier/sdk_origin:ro")
+        zip_ctr="/haier/sdk_origin/$rel"
+        ;;
+    *)
+        if [ -f "$PREBUILT_ZIP" ]; then
+            zip_dir="$(cd "$(dirname "$PREBUILT_ZIP")" && pwd)"
+            extra_mounts+=(-v "$zip_dir:/haier/prebuilt:ro")
+            zip_ctr="/haier/prebuilt/$(basename "$PREBUILT_ZIP")"
+        fi
+        ;;
+esac
+
+env_args=(
+    -e HOME=/tmp
+    -e HAIER=/haier
+    -e OUT=/haier/out
+    -e MODEL_NAME="${MODEL_NAME:-MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm}"
+    -e PREBUILT_ZIP="$zip_ctr"
+)
+for var in MODEL_SRC RKLLM_SRC MODEL_URL RKLLM_URL PY_SRC PY_PAYLOAD PY_REFRESH; do
+    if [ -n "${!var+x}" ]; then
+        env_args+=(-e "$var=${!var}")
     fi
-    if [ -n "$url" ]; then
-        tmp="$dst.download"
-        curl -fL --retry 3 --connect-timeout 20 -o "$tmp" "$url"
-        install -m 0644 "$tmp" "$dst"
-        rm -f "$tmp"
-        echo "$what: downloaded $dst"
-        return 0
-    fi
-    echo "missing $what; set its source path or URL (see program/inputs.md)" >&2
-    return 1
-}
+done
 
-copy_or_download "$MODEL_SRC" "${MODEL_URL:-}" \
-    "$OUT/model/$MODEL_NAME" "RKLLM model"
-copy_or_download "$RKLLM_SRC" "${RKLLM_URL:-}" \
-    "$OUT/rkllm/librkllmrt.so" "RKLLM runtime"
-
-# The AMP FIT image is built from the Linux SDK's RT-Thread sources.
-"$HAIER/program/build/make-amp.sh"
-
-# zone1 pure-Python payload; PY_REFRESH=1 forces a fresh pip install.
-"$HAIER/program/build/make-zone1-python.sh"
-
-copy_or_download "$TRUST_SRC" "${TRUST_URL:-}" \
-    "$OUT/final/Image/trust.img" "BL31/OP-TEE trust image"
-
-# MiniLoaderAll is produced by the Linux SDK's loader build
-# (device/rockchip/common/scripts/mk-loader.sh).  Keep a known-good copy in
-# out/final/Image or provide MINILOADER_SRC/MINILOADER_URL.
-copy_or_download "$MINILOADER_SRC" "${MINILOADER_URL:-}" \
-    "$OUT/final/Image/MiniLoaderAll.bin" "MiniLoaderAll.bin"
-
-# Canonical board partition table.
-install -m 0644 "$HAIER/program/inputs/parameter.txt" \
-    "$OUT/final/Image/parameter.txt"
-install -m 0644 "$HAIER/program/inputs/parameter.txt" \
-    "$OUT/final/parameter.txt"
-echo "parameter.txt: $OUT/final/parameter.txt"
-
-echo "inputs ready under $OUT"
+docker run --rm -i \
+    --user "$UID_HOST:$GID_HOST" \
+    "${env_args[@]}" \
+    -v "$PROG_ROOT:/haier/program:ro" \
+    -v "$OUT:/haier/out:rw" \
+    "${extra_mounts[@]}" \
+    -v "$PROG_DIR/fetch-inputs-in-container.sh:/usr/local/bin/fetch-inputs-in-container.sh:ro" \
+    --entrypoint /bin/bash \
+    "$IMAGE" /usr/local/bin/fetch-inputs-in-container.sh

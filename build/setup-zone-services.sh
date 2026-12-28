@@ -10,9 +10,12 @@ ZONE1_ROOTFS_IMG="${ZONE1_ROOTFS_IMG:-$HAIER/out/rootfs/zone1_rootfs.img}"
 SVC="${SVC:-$HAIER/program/build/services}"
 NET="${NET:-$HAIER/program/build/network}"
 CLKSET_BIN="${CLKSET_BIN:-$HAIER/out/hvisor-tool/clkset}"
-CLKSET_CC="${CLKSET_CC:-$HOME/data/Linux6.1_SDK/Firefly_SDK/prebuilts/gcc/linux-x86/aarch64/gcc-arm-10.3-2021.07-x86_64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-gcc}"
+CLKSET_CC="${CLKSET_CC:-}"
 if [ ! -x "$CLKSET_BIN" ]; then
-    [ -x "$CLKSET_CC" ] || { echo "missing aarch64 compiler: $CLKSET_CC" >&2; exit 1; }
+    [ -n "$CLKSET_CC" ] && [ -x "$CLKSET_CC" ] || {
+        echo "missing aarch64 compiler: set CLKSET_CC or build clkset first" >&2
+        exit 1
+    }
     mkdir -p "$(dirname "$CLKSET_BIN")"
     "$CLKSET_CC" -static -O2 -s -o "$CLKSET_BIN" "$SVC/clkset.c"
 fi

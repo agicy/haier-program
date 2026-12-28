@@ -1,4 +1,4 @@
-# Build container（Ubuntu 22.04.5）
+# Build container（Ubuntu 22.04，单一镜像）
 
 这套文件是 hvisor / Linux 6.1 / Android 14 的构建与部署脚手架。构建
 脚本放在 `program/build/`；板级 SDK 文件（DTS、defconfig、产品 makefile、
@@ -16,28 +16,43 @@ U-Boot DTS/header）由 `program/sdk-patches/apply.sh` 刷入新解压的 SDK。
   monorepo 内的目录；
 - `hvisor-tool/cJSON` 子模块已初始化；
 - `~/data/haier/out` 用于接收最终产物；
-- 模型目录默认 `~/workspace/rkllm-deploy/models`，可用 `MODEL_DIR` 覆盖；
-- 其余预编译输入（Debian base、模型、librkllmrt、zone1-python、amp/trust/
-  MiniLoader/parameter）见 `program/inputs.md`；
+- 模型目录默认 `out/model`（由 `fetch-inputs.sh` 从 `sdk_origin/prebuilt-inputs.zip` 准备），可用 `MODEL_DIR` 覆盖；
+- 其余预编译输入（Debian base、模型、librkllmrt、zone1-python、parameter）见
+  `program/inputs.md`；`amp.img`、`trust.img`、`MiniLoaderAll.bin` 由编译阶段
+  从 Linux SDK 源码/rkbin 生成；
 - 宿主机有 `fuse-overlayfs` 或可用的 `sudo mount -t overlay`。
 
 ## 使用
 
 ```bash
 cd ~/data/haier/program/build
-./extract-sdks.sh      # 首次：容器内解压 Linux 6.1 / Android 14 SDK
-./fetch-inputs.sh      # model/rkllm/amp/trust/parameter/zone1-python
-./run.sh
+./extract-sdks.sh      # 解压阶段：Linux 6.1 / Android 14 SDK
+./fetch-inputs.sh      # 外部输入：model/rkllm/parameter/zone1-python
+./run.sh               # 编译阶段（Linux）：hvisor/kernel/U-Boot/hvisor-tool/DTB/AMP
+./run-android.sh       # 编译阶段（Android 14 GKI）
+./package.sh           # 打包阶段：zone2 装配 + rootfs + hvisor_boot + update.img
 ```
 
-`extract-sdks.sh` 使用 `Dockerfile.extract`（Ubuntu 22.04.5，含旧 Linux
-`repo` 需要的 Python 2.7、Android `repo` 需要的 Python 3、7z、git）把
-`sdk_origin/` 下的分卷解压成 `linux61_sdk/` 和 `android14_sdk/`，并自动运行
-`sdk-patches/apply.sh`；宿主机是 Ubuntu 26.04 等没有 python2.7 的系统时也
-不需要额外安装。目标目录必须为空，`APPLY=0` 可跳过 apply.sh。
+所有阶段共用同一个 `Dockerfile` 和镜像 `hvisor-builder:22.04`。镜像内包含
+Linux 旧 repo 需要的 Python 2.7、Android repo 需要的 Python 3、7z、git、
+ARM 裸机工具链 `gcc-arm-none-eabi` 和 `scons`（用于从 Linux SDK 编译 AMP），
+以及打包 rootfs/update.img 所需的 `debugfs`/`7z`/`fdtput`/`sgdisk`/`lz4` 等。
+`fetch-inputs.sh` 也在同一镜像内执行，宿主机不需要 `python3`/`unzip`/`pip`
+工具链。
+Rust 工具链也安装在镜像内（`nightly-2026-11-01`、`rust-src`、
+`llvm-tools-preview`、`cargo-binutils`），`run.sh` 不再挂载宿主机的
+`~/.cargo`；hvisor 的 crate 依赖会在容器内按需从网络拉取。
+容器内脚本拆为三个阶段：
+
+- `extract-sdks-in-container.sh`：解压 + 本地 `repo sync` + bundle 升级
+- `build-in-container.sh [linux|android]`：编译
+- `package-in-container.sh`：`update-android-zone2.sh` → `make-rootfs.sh` →
+  `make-deploy.sh`
 
 第一次会先 `docker build`。容器内始终是构建用户（UID/GID 与宿主一致），
-不会用 root 编译。
+不会用 root 编译。`extract-sdks.sh` 目标目录必须为空，`APPLY=0` 可跳过
+apply.sh。`run.sh` 和 `run-android.sh` 现在只编译，不再自动打包；打包统一
+运行 `package.sh`。
 
 SDK 以 host-side overlay 方式挂载：
 
@@ -52,14 +67,18 @@ merged   = program/build/overlay/merged
 
 ## 构建内容
 
-`build-in-container.sh` 目前做：
+`build-in-container.sh linux` 目前做：
 
-1. hvisor monorepo：`make all BID=aarch64/sysoul_x3300-scmi`
-2. Linux 6.1 kernel：out-of-tree `O=/work/kernel-build`
+1. hvisor monorepo：`make BID=aarch64/sysoul_x3300 defconfig && make all`
+2. Linux 6.1 kernel：in-source（overlay upper）`sysoul_x3300_defconfig`，`CONFIG_INITRAMFS_SOURCE=""`
 3. hvisor-tool：从 `hvisor/hvisor-tool` 构建 `hvisor` 和 `hvisor.ko`
-4. U-Boot：out-of-tree `O=/work/uboot-build`
-5. 生成 `boot.scr`
-6. 收集 `hvisor.bin`、DTB、`Image`、hvisor-tool、模型、三 zone 网络脚本
+4. DTS：`platform/aarch64/sysoul_x3300/image/dts`
+5. U-Boot：`sysoul_x3300_defconfig` + `rk-amp.config`，BL31/OP-TEE，`u-boot.itb`，4MiB 双份 `uboot.img`
+6. 用 U-Boot 树内的 `mkimage` 生成 `boot.scr`
+7. 从 Linux SDK `rtos/` + `hal/` 编译 AMP `amp.img`
+8. 收集 `hvisor.bin`、DTB、`Image`、hvisor-tool、模型、三 zone 网络脚本
+
+`build-in-container.sh android` 做 Android 14 GKI 编译、模块列表安装和产物检查。
 
 产物：
 
@@ -87,16 +106,19 @@ merged   = program/build/overlay/merged
 
 ```bash
 cd ~/data/haier/program/build
-./make-rootfs.sh
+./package.sh        # 在容器内依次执行 update-android-zone2/make-rootfs/make-deploy
 ```
+
+`make-rootfs.sh` 依赖容器内的 `7z`/`debugfs`/`e2fsck`/`resize2fs`/`python3`
+以及从挂载的 Linux SDK 中取的 `aarch64-none-linux-gnu-gcc`，不搜索宿主机
+工具链；请通过 `package.sh` 在容器内运行。
 
 输入：
 
 - `~/data/haier/sdk_origin/linux61/rootfs/Debian12-Xfce_rootfs_v1.2-73_20260130.7z`
 - `out/hvisor-tool/`、`out/boot/`、`out/hvisor_boot-tree/`（Android zone2）
 - `out/model/`、`out/rootfs/zone1-python/`
-- `~/workspace/rkllm-deploy/zone1-bundle/demo_Linux_aarch64/lib/librkllmrt.so`
-  （可用 `RKLLM_LIB` 覆盖）
+- `out/rkllm/librkllmrt.so`（由 `fetch-inputs.sh` 准备；可用 `RKLLM_LIB` 覆盖）
 
 产物：
 
