@@ -15,7 +15,7 @@ export OUT_DIR_COMMON_BASE=out
 # kernel with core subsystems built in; this product is BOARD_BUILD_GKI=true,
 # so the vendor ramdisk and vendor_dlkm lists must carry the provider modules
 # and in dependency order.  They also drop zone2-problematic drivers (FIQ
-# debugger, cpufreq, timer, RGA, rk_vcodec, USB2 PHY).
+# debugger, cpufreq, timer, RGA, rk_vcodec).
 MODSRC=/usr/local/share
 install -m 0644 "$MODSRC/vendor_ramdisk_modules.zone2.load" \
     "$SDK/mkcombinedroot/res/vendor_ramdisk_modules.load"

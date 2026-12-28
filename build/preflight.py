@@ -224,7 +224,7 @@ def check_zone2_boot_ramdisk() -> None:
         else:
             ok(f"zone2 vendor ramdisk modules.load files present ({len(mods)} modules)")
         forbidden = {"rk_vcodec.ko", "cpufreq-dt.ko", "timer-rockchip.ko",
-                     "rga3.ko", "phy-rockchip-inno-usb2.ko"}
+                     "rga3.ko"}
         bad = sorted(forbidden & set(mods))
         if bad:
             fail(f"zone2 vendor ramdisk loads problematic modules: {bad}")

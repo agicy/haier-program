@@ -20,6 +20,7 @@ clk-link.ko
 clk-out.ko
 clk-pwm.ko
 rockchip-cpuinfo.ko
+phy-rockchip-inno-usb2.ko
 clk-px30.ko
 clk-rk3399.ko
 clk-rk3562.ko
