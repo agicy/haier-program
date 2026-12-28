@@ -11,7 +11,7 @@ SDK_ORIGIN="${SDK_ORIGIN:-/sdk-origin}"
 SDK="${SDK:-/sdk}"
 ANDROID_SDK="${ANDROID_SDK:-/android-sdk}"
 
-for tool in python2.7 7z git tar gzip md5sum tr; do
+for tool in python2.7 python3 7z git tar gzip md5sum tr; do
     command -v "$tool" >/dev/null 2>&1 || {
         echo "extract-sdks: missing required tool: $tool" >&2
         exit 1
@@ -88,6 +88,8 @@ cat "$ANDROID_DIR/$ANDROID_PREFIX"{00..20} | tar -xz -C "$ANDROID_SDK"
 
 echo "==> Android 14 SDK: local repo sync"
 cd "$ANDROID_SDK"
-python2.7 .repo/repo/repo sync -l
+# Android 14's repo tool (2.17) requires Python 3.5+; only the older Linux
+# 6.1 SDK repo (1.23) needs Python 2.7.
+python3 .repo/repo/repo sync -l
 
 echo "==> all SDKs extracted"

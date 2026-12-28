@@ -41,7 +41,7 @@ copy_or_download "$MODEL_SRC" "${MODEL_URL:-}" \
 copy_or_download "$RKLLM_SRC" "${RKLLM_URL:-}" \
     "$OUT/rkllm/librkllmrt.so" "RKLLM runtime"
 
-# The AMP FIT image: use the lab build or set AMP_REBUILD=1/AMP_BUILD_DIR.
+# The AMP FIT image is built from the Linux SDK's RT-Thread sources.
 "$HAIER/program/build/make-amp.sh"
 
 # zone1 pure-Python payload; PY_REFRESH=1 forces a fresh pip install.

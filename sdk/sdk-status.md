@@ -81,7 +81,7 @@ device/rockchip/rk3588/AndroidProducts.mk
 - 分卷是 `tar.gz00..20`，用 `cat ...tar.gz?? | tar -xz -C ...`；
 - 不要把 `.md5sum.txt` 一起 cat，否则会在结尾出现 `invalid compressed data`；
 - md5 文件是 CRLF，校验用 `tr -d '\r' | md5sum -c -`；
-- 旧 repo 同样用 `python2.7 .repo/repo/repo sync -l` 完成本地恢复。
+- Android 14 的 repo 工具（2.17）需要 Python 3.5+，用 `python3 .repo/repo/repo sync -l` 完成本地恢复；只有 Linux 6.1 SDK 的旧 repo（1.23）需要 `python2.7`。
 
 ## hvisor monorepo
 

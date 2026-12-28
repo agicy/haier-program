@@ -40,17 +40,23 @@ kernel-6.1/arch/arm64/boot/dts/rockchip/Makefile
 kernel-6.1/arch/arm64/boot/dts/rockchip/rk3588-sysoul_x3300.dts
 kernel-6.1/arch/arm64/configs/sysoul_x3300.config
 kernel-6.1/kernel/configs/sysoul_x3300.config
+device/rockchip/rk3588/AndroidProducts.mk
 device/rockchip/rk3588/sysoul_x3300/
 device/rockchip/common/build/rockchip/RebuildFstab.mk
+device/rockchip/common/build/rockchip/build.sh
+device/rockchip/common/modules/kernel_config.mk
 ```
 
 The product directory contains the GKI BoardConfig/product makefiles (with
 non-A/B overrides), fstab, recovery fstab, dtbo template, SCMI/virtio kernel
 fragment, WiFi/BT permission overrides, the SettingsProvider screen defaults,
-and the `sysoul-wakelock` init service/script.  `RebuildFstab.mk` adds the
-product-selectable `BOARD_USE_EXT4_METADATA` path; `sysoul_x3300` uses it
-because its fixed 16 MiB metadata partition is smaller than F2FS's 9-segment
-minimum.
+and the `sysoul-wakelock` init service/script.  `AndroidProducts.mk` registers
+the `sysoul_x3300-userdebug` / `sysoul_x3300-user` lunch choices.
+`RebuildFstab.mk` adds the product-selectable `BOARD_USE_EXT4_METADATA` path;
+`sysoul_x3300` uses it because its fixed 16 MiB metadata partition is smaller
+than F2FS's 9-segment minimum.  `build.sh` gates the external WiFi driver build
+on `BOARD_WIFI_SUPPORT`, and `kernel_config.mk` appends the product-specific
+`PRODUCT_KERNEL_CONFIG_EXTRA` kernel fragment.
 
 ## Not included
 

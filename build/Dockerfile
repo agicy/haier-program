@@ -4,7 +4,9 @@
 # Build-time package installation runs as root, but the build itself
 # runs as the unprivileged "builder" user (see USER below).
 #
-FROM ubuntu:22.04.5
+# Docker Hub library/ubuntu has no 22.04.5 tag; 22.04 currently resolves to
+# Ubuntu 22.04.5 LTS and is available through the configured registry mirrors.
+FROM ubuntu:22.04
 
 ARG UID=1000
 ARG GID=1000

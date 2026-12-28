@@ -1372,14 +1372,11 @@ make -C hvisor-tool all ARCH=arm64 LOG=LOG_INFO \
 </code></pre>
 <p>产物：<code>out/hvisor-tool/hvisor</code>、<code>out/hvisor-tool/hvisor.ko</code>。hvisor 与 hvisor-tool 的 magic/MAX_DEVS 必须一致；也可以直接运行 <code>program/build/run.sh</code>，脚本会在容器内完成这两步。</p>
 <h3 id="63-amp">6.3 AMP<a class="headerlink" href="#63-amp" title="Permanent link">#</a></h3>
-<p>见 <code>amp-build/README.md</code>。核心：</p>
-<pre><code class="language-bash">RTT_ROOT=&quot;$SDK/rtos&quot; RTT_EXEC_PATH=&lt;arm-none-eabi&gt;/bin \
-ROOT_PART_OFFSET=0 ROOT_PART_SIZE=0 scons -j8
-cp rtthread.bin Image/rtt.bin
-cd Image
-&quot;$SDK/rtos/bsp/rockchip/tools/mkimage&quot; -f amp.its -E -p 0xe00 amp.img
+<p>由 <code>program/build/make-amp.sh</code> 从 Linux SDK 自带的 RT-Thread 源码（<code>rtos/bsp/rockchip/rk3588-mcu</code> + <code>common</code> + <code>hal/</code>）编译并打包：</p>
+<pre><code class="language-bash">~/data/haier/program/build/make-amp.sh
 </code></pre>
-<p>产物：<code>amp.img</code>（约 109,056 B）。未签名；若板端强制 FIT 签名，需要 SDK 的 key/sign_tool。</p>
+<p>需要 <code>arm-none-eabi</code> GCC（默认 <code>~/data/haier/toolchains/arm-none-eabi</code>，可用 <code>ARM_NONE_EABI</code> 指定）和 <code>scons</code>（<code>python3 -m pip install --user scons</code>）。</p>
+<p>产物：<code>out/final/Image/amp.img</code>（约 109,056 B）。未签名；若板端强制 FIT 签名，需要 SDK 的 key/sign_tool。</p>
 <h3 id="64-minicpm4">6.4 MiniCPM4 模型<a class="headerlink" href="#64-minicpm4" title="Permanent link">#</a></h3>
 <ul>
 <li>模型：<code>MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm</code></li>
@@ -2016,7 +2013,7 @@ virtio_mmio@ff9c0000 {
   picocom minicom android-tools-adb android-tools-fastboot
 </code></pre>
 <blockquote>
-<p>旧版 Firefly <code>repo</code> 依赖 Python 2.7（<code>#!/usr/bin/env python</code> 且使用 <code>formatter</code> 模块）；用 Python 3 执行 <code>repo sync</code> 会报 <code>No module named 'formatter'</code>。Ubuntu 24.04/26.04 宿主机不再提供 <code>python2.7</code>，推荐直接用 <code>program/build/extract-sdks.sh</code> 在 Ubuntu 22.04 容器里完成下面全部解压步骤。</p>
+<p>两个 SDK 自带的 repo 工具版本不同：Linux 6.1 SDK 的旧 repo（1.23）依赖 Python 2.7（使用 <code>formatter</code> 模块，用 Python 3 执行会报 <code>No module named 'formatter'</code>）；Android 14 SDK 的 repo（2.17）要求 Python 3.5+（软性要求 3.6+），不能再用 Python 2.7。Ubuntu 24.04/26.04 宿主机不再提供 <code>python2.7</code>，推荐直接用 <code>program/build/extract-sdks.sh</code> 在 Ubuntu 22.04 容器里完成下面全部解压步骤（容器内同时有 <code>python2.7</code> 和 <code>python3</code>）。</p>
 </blockquote>
 <p><strong>目录布局</strong>（与 <code>program/build/*.sh</code> 的默认路径一致；换路径时导出 <code>HAIER</code>/<code>SDK</code>/<code>OUT</code> 等变量）：</p>
 <pre><code class="language-bash">export WORK=~/data/haier
@@ -2033,8 +2030,8 @@ mkdir -p &quot;$WORK/sdk_origin/linux61&quot; &quot;$WORK/sdk_origin/android14&q
 <p><strong>容器内一键解压（推荐；宿主机无需 Python 2.7）</strong>：</p>
 <pre><code class="language-bash">&quot;$WORK/program/build/extract-sdks.sh&quot;
 </code></pre>
-<p>脚本使用 <code>program/build/Dockerfile.extract</code>（Ubuntu 22.04.5，含 <code>python2.7</code>/<code>7z</code>/<code>git</code>）完成 Linux 6.1 与 Android 14 SDK 的 md5 校验、分卷解压、<code>repo sync -l</code>、4 个 bundle 升级和 <code>.chips</code> 软链，最后自动执行 <code>sdk-patches/apply.sh</code>（<code>APPLY=0</code> 可跳过）。目标目录必须为空，否则脚本拒绝覆盖。</p>
-<p>下面是不使用容器时的手动命令（需要宿主机有 <code>python2.7</code>）。<code>.repo</code> 分卷中只有 repo 元数据和 git 对象；<code>repo sync -l</code>（<code>-l</code> 表示只从本地对象库读取，不联网）负责按 manifest 检出各项目的工作树，跳过它就不会有 <code>kernel-6.1</code>/<code>u-boot</code>/<code>device</code> 等源码目录，后续 bundle 也无法应用。</p>
+<p>脚本使用 <code>program/build/Dockerfile.extract</code>（Ubuntu 22.04.5，含 <code>python2.7</code>/<code>python3</code>/<code>7z</code>/<code>git</code>）完成 Linux 6.1 与 Android 14 SDK 的 md5 校验、分卷解压、<code>repo sync -l</code>、4 个 bundle 升级和 <code>.chips</code> 软链，最后自动执行 <code>sdk-patches/apply.sh</code>（<code>APPLY=0</code> 可跳过）。目标目录必须为空，否则脚本拒绝覆盖。</p>
+<p>下面是不使用容器时的手动命令（需要宿主机有 <code>python2.7</code> 和 <code>python3</code>）。<code>.repo</code> 分卷中只有 repo 元数据和 git 对象；<code>repo sync -l</code>（<code>-l</code> 表示只从本地对象库读取，不联网）负责按 manifest 检出各项目的工作树，跳过它就不会有 <code>kernel-6.1</code>/<code>u-boot</code>/<code>device</code> 等源码目录，后续 bundle 也无法应用。</p>
 <p><strong>Linux 6.1 SDK 解压</strong>（校验 → 解 <code>.repo</code> 分卷 → 本地 <code>repo sync</code> → 顺序应用 4 个升级 bundle → 建芯片软链）：</p>
 <pre><code class="language-bash">set -euo pipefail
 cd &quot;$WORK/sdk_origin/linux61/base-v1.1.1e&quot;
@@ -2072,7 +2069,7 @@ mkdir -p &quot;$ANDROID_SDK&quot;
 cat Rockchip_Android14.0_SDK_RELEASE.tar.gz{00..20} | tar -xz -C &quot;$ANDROID_SDK&quot;
 
 cd &quot;$ANDROID_SDK&quot;
-python2.7 .repo/repo/repo sync -l   # 本地恢复工作树（约 175 GiB）
+python3 .repo/repo/repo sync -l   # Android 14 repo 需要 Python 3.5+；本地恢复工作树（约 175 GiB）
 </code></pre>
 <p><strong>刷入板级文件</strong>（两个 SDK 都解压完成后执行）：</p>
 <pre><code class="language-bash">LINUX_SDK=&quot;$SDK&quot; ANDROID_SDK=&quot;$ANDROID_SDK&quot; \
@@ -2192,12 +2189,11 @@ sudo mkfs.ext4 -L zone1_data zone1_data.ext4 16G
 <li>模型文件不要进 rootfs，放 <code>zone1_data/models/</code>。</li>
 </ul>
 <h3 id="175-amp">17.5 编译 AMP<a class="headerlink" href="#175-amp" title="Permanent link">#</a></h3>
-<pre><code class="language-bash">cd &quot;$WORK&quot;
-# 参考 amp-build/README.md：RT-Thread 源码 + arm-none-eabi 工具链
-make -C amp-build
-ls -l amp-build/amp.img
+<pre><code class="language-bash">~/data/haier/program/build/make-amp.sh
+ls -l ~/data/haier/out/final/Image/amp.img
 </code></pre>
 <ul>
+<li>源码来自 Linux SDK 的 <code>rtos/bsp/rockchip/rk3588-mcu</code>、<code>rtos/bsp/rockchip/common</code> 和 <code>hal/</code>；需要 <code>arm-none-eabi</code> GCC 与 <code>scons</code>；</li>
 <li><code>amp.img</code> 是 FIT，load 地址 <code>0x07b00000</code>；U-Boot 的 <code>amp_cpus_on()</code> 读 <code>amp</code> 分区；</li>
 <li>U-Boot 必须有 <code>CONFIG_AMP</code>/<code>CONFIG_ROCKCHIP_AMP</code>；</li>
 <li>验证只看 UART5（M0）输出；rpmsg 不是本期要求。</li>

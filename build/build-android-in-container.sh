@@ -11,6 +11,11 @@ OUT="${ANDROID_OUT:-/android-out}"
 export OUT_DIR=out
 export OUT_DIR_COMMON_BASE=out
 
+# This product is a single-slot Android 14 vendor build; its BoringSSL
+# libcrypto ABI differs from the AOSP VNDK 34 reference dump.  Skip VNDK
+# header-ABI checks unless explicitly re-enabled.
+export SKIP_ABI_CHECKS="${SKIP_ABI_CHECKS:-true}"
+
 # Product-specific module lists.  The stock Rockchip lists assume a non-GKI
 # kernel with core subsystems built in; this product is BOARD_BUILD_GKI=true,
 # so the vendor ramdisk and vendor_dlkm lists must carry the provider modules

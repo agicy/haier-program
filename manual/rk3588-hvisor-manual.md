@@ -279,17 +279,15 @@ make -C hvisor-tool all ARCH=arm64 LOG=LOG_INFO \
 
 ### 6.3 AMP
 
-见 `amp-build/README.md`。核心：
+由 `program/build/make-amp.sh` 从 Linux SDK 自带的 RT-Thread 源码（`rtos/bsp/rockchip/rk3588-mcu` + `common` + `hal/`）编译并打包：
 
 ```bash
-RTT_ROOT="$SDK/rtos" RTT_EXEC_PATH=<arm-none-eabi>/bin \
-ROOT_PART_OFFSET=0 ROOT_PART_SIZE=0 scons -j8
-cp rtthread.bin Image/rtt.bin
-cd Image
-"$SDK/rtos/bsp/rockchip/tools/mkimage" -f amp.its -E -p 0xe00 amp.img
+~/data/haier/program/build/make-amp.sh
 ```
 
-产物：`amp.img`（约 109,056 B）。未签名；若板端强制 FIT 签名，需要 SDK 的 key/sign_tool。
+需要 `arm-none-eabi` GCC（默认 `~/data/haier/toolchains/arm-none-eabi`，可用 `ARM_NONE_EABI` 指定）和 `scons`（`python3 -m pip install --user scons`）。
+
+产物：`out/final/Image/amp.img`（约 109,056 B）。未签名；若板端强制 FIT 签名，需要 SDK 的 key/sign_tool。
 
 ### 6.4 MiniCPM4 模型
 
@@ -728,7 +726,7 @@ sudo apt install -y git build-essential bc bison flex \
   picocom minicom android-tools-adb android-tools-fastboot
 ```
 
-> 旧版 Firefly `repo` 依赖 Python 2.7（`#!/usr/bin/env python` 且使用 `formatter` 模块）；用 Python 3 执行 `repo sync` 会报 `No module named 'formatter'`。Ubuntu 24.04/26.04 宿主机不再提供 `python2.7`，推荐直接用 `program/build/extract-sdks.sh` 在 Ubuntu 22.04 容器里完成下面全部解压步骤。
+> 两个 SDK 自带的 repo 工具版本不同：Linux 6.1 SDK 的旧 repo（1.23）依赖 Python 2.7（使用 `formatter` 模块，用 Python 3 执行会报 `No module named 'formatter'`）；Android 14 SDK 的 repo（2.17）要求 Python 3.5+（软性要求 3.6+），不能再用 Python 2.7。Ubuntu 24.04/26.04 宿主机不再提供 `python2.7`，推荐直接用 `program/build/extract-sdks.sh` 在 Ubuntu 22.04 容器里完成下面全部解压步骤（容器内同时有 `python2.7` 和 `python3`）。
 
 **目录布局**（与 `program/build/*.sh` 的默认路径一致；换路径时导出 `HAIER`/`SDK`/`OUT` 等变量）：
 
@@ -754,9 +752,9 @@ mkdir -p "$WORK/sdk_origin/linux61" "$WORK/sdk_origin/android14"
 "$WORK/program/build/extract-sdks.sh"
 ```
 
-脚本使用 `program/build/Dockerfile.extract`（Ubuntu 22.04.5，含 `python2.7`/`7z`/`git`）完成 Linux 6.1 与 Android 14 SDK 的 md5 校验、分卷解压、`repo sync -l`、4 个 bundle 升级和 `.chips` 软链，最后自动执行 `sdk-patches/apply.sh`（`APPLY=0` 可跳过）。目标目录必须为空，否则脚本拒绝覆盖。
+脚本使用 `program/build/Dockerfile.extract`（Ubuntu 22.04.5，含 `python2.7`/`python3`/`7z`/`git`）完成 Linux 6.1 与 Android 14 SDK 的 md5 校验、分卷解压、`repo sync -l`、4 个 bundle 升级和 `.chips` 软链，最后自动执行 `sdk-patches/apply.sh`（`APPLY=0` 可跳过）。目标目录必须为空，否则脚本拒绝覆盖。
 
-下面是不使用容器时的手动命令（需要宿主机有 `python2.7`）。`.repo` 分卷中只有 repo 元数据和 git 对象；`repo sync -l`（`-l` 表示只从本地对象库读取，不联网）负责按 manifest 检出各项目的工作树，跳过它就不会有 `kernel-6.1`/`u-boot`/`device` 等源码目录，后续 bundle 也无法应用。
+下面是不使用容器时的手动命令（需要宿主机有 `python2.7` 和 `python3`）。`.repo` 分卷中只有 repo 元数据和 git 对象；`repo sync -l`（`-l` 表示只从本地对象库读取，不联网）负责按 manifest 检出各项目的工作树，跳过它就不会有 `kernel-6.1`/`u-boot`/`device` 等源码目录，后续 bundle 也无法应用。
 
 **Linux 6.1 SDK 解压**（校验 → 解 `.repo` 分卷 → 本地 `repo sync` → 顺序应用 4 个升级 bundle → 建芯片软链）：
 
@@ -800,7 +798,7 @@ mkdir -p "$ANDROID_SDK"
 cat Rockchip_Android14.0_SDK_RELEASE.tar.gz{00..20} | tar -xz -C "$ANDROID_SDK"
 
 cd "$ANDROID_SDK"
-python2.7 .repo/repo/repo sync -l   # 本地恢复工作树（约 175 GiB）
+python3 .repo/repo/repo sync -l   # Android 14 repo 需要 Python 3.5+；本地恢复工作树（约 175 GiB）
 ```
 
 **刷入板级文件**（两个 SDK 都解压完成后执行）：
@@ -946,12 +944,11 @@ sudo mkfs.ext4 -L zone1_data zone1_data.ext4 16G
 ### 17.5 编译 AMP
 
 ```bash
-cd "$WORK"
-# 参考 amp-build/README.md：RT-Thread 源码 + arm-none-eabi 工具链
-make -C amp-build
-ls -l amp-build/amp.img
+~/data/haier/program/build/make-amp.sh
+ls -l ~/data/haier/out/final/Image/amp.img
 ```
 
+- 源码来自 Linux SDK 的 `rtos/bsp/rockchip/rk3588-mcu`、`rtos/bsp/rockchip/common` 和 `hal/`；需要 `arm-none-eabi` GCC 与 `scons`；
 - `amp.img` 是 FIT，load 地址 `0x07b00000`；U-Boot 的 `amp_cpus_on()` 读 `amp` 分区；
 - U-Boot 必须有 `CONFIG_AMP`/`CONFIG_ROCKCHIP_AMP`；
 - 验证只看 UART5（M0）输出；rpmsg 不是本期要求。

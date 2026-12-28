@@ -52,6 +52,11 @@ if ! mountpoint -q "$MERGED"; then
     mounted=1
 fi
 
+# Ensure the /android-sdk/out bind-mount target exists inside the overlay.
+# On a freshly extracted SDK there is no out/ directory yet; letting runc
+# create it on the fuse-overlayfs mount fails with EPERM.
+mkdir -p "$MERGED/out"
+
 docker run --rm -i \
     --user "$UID_HOST:$GID_HOST" \
     -v "$MERGED:/android-sdk:rw" \

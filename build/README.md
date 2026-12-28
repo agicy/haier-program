@@ -30,11 +30,11 @@ cd ~/data/haier/program/build
 ./run.sh
 ```
 
-`extract-sdks.sh` 使用 `Dockerfile.extract`（Ubuntu 22.04.5，含旧
-`repo` 需要的 Python 2.7、7z、git）把 `sdk_origin/` 下的分卷解压成
-`linux61_sdk/` 和 `android14_sdk/`，并自动运行 `sdk-patches/apply.sh`；
-宿主机是 Ubuntu 26.04 等没有 python2.7 的系统时也不需要额外安装。
-目标目录必须为空，`APPLY=0` 可跳过 apply.sh。
+`extract-sdks.sh` 使用 `Dockerfile.extract`（Ubuntu 22.04.5，含旧 Linux
+`repo` 需要的 Python 2.7、Android `repo` 需要的 Python 3、7z、git）把
+`sdk_origin/` 下的分卷解压成 `linux61_sdk/` 和 `android14_sdk/`，并自动运行
+`sdk-patches/apply.sh`；宿主机是 Ubuntu 26.04 等没有 python2.7 的系统时也
+不需要额外安装。目标目录必须为空，`APPLY=0` 可跳过 apply.sh。
 
 第一次会先 `docker build`。容器内始终是构建用户（UID/GID 与宿主一致），
 不会用 root 编译。
