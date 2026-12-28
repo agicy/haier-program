@@ -2007,32 +2007,95 @@ virtio_mmio@ff9c0000 {
 <p>这一章把 §1–§16 串成“照着做”的顺序。命令中的 <code>&lt;SDK&gt;</code>、<code>&lt;ANDROID_SDK&gt;</code>、<code>&lt;hvisor_boot_part&gt;</code>、IP 和分区名都要按现场替换。所有示例都不包含真实密钥、密码、序列号。</p>
 </blockquote>
 <h3 id="171-sdk">17.1 准备主机、SDK 与工具链<a class="headerlink" href="#171-sdk" title="Permanent link">#</a></h3>
-<p><strong>目标机</strong>：RK3588 板卡、128GB eMMC、串口（UART2，115200 8N1）、USB OTG；主机与板卡在同一网段，主机示例 IP <code>192.168.255.1</code>。</p>
-<pre><code class="language-bash"># 主机
-sudo apt install -y repo git build-essential bc bison flex \
-  libssl-dev libncurses-dev python3 python3-pip \
+<p><strong>目标机</strong>：RK3588 板卡、128GB eMMC、串口（UART2，1500000 8N1）、USB OTG；主机与板卡在同一网段，主机示例 IP <code>192.168.255.1</code>。</p>
+<p><strong>主机依赖</strong>：</p>
+<pre><code class="language-bash">sudo apt install -y git build-essential bc bison flex \
+  libssl-dev libncurses-dev python3 python3-pip python2.7 \
+  p7zip-full rsync cpio unzip file \
   qemu-user-static debootstrap e2fsprogs gdisk \
   picocom minicom android-tools-adb android-tools-fastboot
 </code></pre>
-<p><strong>SDK 目录</strong>：</p>
-<pre><code class="language-bash">export SDK=&lt;Linux 6.1 SDK 根目录&gt;             # 例如 ~/data/haier/linux61_sdk
-export ANDROID_SDK=&lt;Android 14 SDK 根目录&gt;    # 例如 ~/data/haier/android14_sdk
-export WORK=~/rk3588-hvisor
-mkdir -p &quot;$WORK&quot;
-cd &quot;$WORK&quot;
+<blockquote>
+<p>旧版 Firefly <code>repo</code> 依赖 Python 2.7（<code>#!/usr/bin/env python</code> 且使用 <code>formatter</code> 模块）；用 Python 3 执行 <code>repo sync</code> 会报 <code>No module named 'formatter'</code>。Ubuntu 24.04/26.04 宿主机不再提供 <code>python2.7</code>，推荐直接用 <code>program/build/extract-sdks.sh</code> 在 Ubuntu 22.04 容器里完成下面全部解压步骤。</p>
+</blockquote>
+<p><strong>目录布局</strong>（与 <code>program/build/*.sh</code> 的默认路径一致；换路径时导出 <code>HAIER</code>/<code>SDK</code>/<code>OUT</code> 等变量）：</p>
+<pre><code class="language-bash">export WORK=~/data/haier
+export SDK=&quot;$WORK/linux61_sdk&quot;          # Linux 6.1 SDK 解压目录，约 40 GiB
+export ANDROID_SDK=&quot;$WORK/android14_sdk&quot; # Android 14 SDK 解压目录，约 175 GiB
+mkdir -p &quot;$WORK/sdk_origin/linux61&quot; &quot;$WORK/sdk_origin/android14&quot;
 </code></pre>
-<p><strong>获取 SDK</strong>（以 repo 管理为例；厂商 release 包直接解压即可）：</p>
-<pre><code class="language-bash">repo init -u &lt;manifest-url&gt; -b &lt;branch&gt;
-repo sync -j8
+<p>原始包放在 <code>sdk_origin</code> 下（可从旧机器 rsync，或按厂商包目录放入）：</p>
+<pre><code class="language-text">~/data/haier/sdk_origin/linux61/base-v1.1.1e/   # linux_sdk_tar/*.split00..04、md5sum.txt、sdk_tools.sh
+~/data/haier/sdk_origin/linux61/bundle/         # rk3588-v1.1.1e→v1.3.0e 的 4 个 .7z 升级包
+~/data/haier/sdk_origin/linux61/rootfs/         # Debian12-Xfce_rootfs_v1.2-73_20260130.7z
+~/data/haier/sdk_origin/android14/              # Rockchip_Android14.0_SDK_RELEASE.tar.gz00..20 与 md5
+</code></pre>
+<p><strong>容器内一键解压（推荐；宿主机无需 Python 2.7）</strong>：</p>
+<pre><code class="language-bash">&quot;$WORK/program/build/extract-sdks.sh&quot;
+</code></pre>
+<p>脚本使用 <code>program/build/Dockerfile.extract</code>（Ubuntu 22.04.5，含 <code>python2.7</code>/<code>7z</code>/<code>git</code>）完成 Linux 6.1 与 Android 14 SDK 的 md5 校验、分卷解压、<code>repo sync -l</code>、4 个 bundle 升级和 <code>.chips</code> 软链，最后自动执行 <code>sdk-patches/apply.sh</code>（<code>APPLY=0</code> 可跳过）。目标目录必须为空，否则脚本拒绝覆盖。</p>
+<p>下面是不使用容器时的手动命令（需要宿主机有 <code>python2.7</code>）。<code>.repo</code> 分卷中只有 repo 元数据和 git 对象；<code>repo sync -l</code>（<code>-l</code> 表示只从本地对象库读取，不联网）负责按 manifest 检出各项目的工作树，跳过它就不会有 <code>kernel-6.1</code>/<code>u-boot</code>/<code>device</code> 等源码目录，后续 bundle 也无法应用。</p>
+<p><strong>Linux 6.1 SDK 解压</strong>（校验 → 解 <code>.repo</code> 分卷 → 本地 <code>repo sync</code> → 顺序应用 4 个升级 bundle → 建芯片软链）：</p>
+<pre><code class="language-bash">set -euo pipefail
+cd &quot;$WORK/sdk_origin/linux61/base-v1.1.1e&quot;
+md5sum -c md5sum.txt
+
+mkdir -p &quot;$SDK&quot;
+cat linux_sdk_tar/rk3588_linux6.1_release_20250513_v1.1.1e.sdk.split{00..04} \
+  | tar -x -C &quot;$SDK&quot;
+
+cd &quot;$SDK&quot;
+python2.7 .repo/repo/repo sync -l
+python2.7 .repo/repo/repo start firefly --all
+
+for b in \
+  rk3588-v1.1.1e-to-v1.3.0b \
+  rk3588-v1.3.0b-to-v1.3.0c \
+  rk3588-v1.3.0c-to-v1.3.0d \
+  rk3588-v1.3.0d-to-v1.3.0e
+do
+  7z x -y -o&quot;$PWD&quot; &quot;$WORK/sdk_origin/linux61/bundle/$b.7z&quot;
+  bash &quot;./$b/bundle_update.sh&quot;
+done
+
+ln -sfn .chips/rk3588 &quot;$SDK/device/rockchip/.chip&quot;
+ln -sfn .chips/rk3588 &quot;$SDK/device/rockchip/rk3588&quot;
+git -C &quot;$SDK/kernel-6.1&quot; describe --tags   # 期望：rk3588/linux6.1_release_v1.3.0e
+</code></pre>
+<p><strong>Android 14 SDK 解压</strong>（校验 → 合并 21 个分卷解压 → 本地恢复工作树）：</p>
+<pre><code class="language-bash">set -euo pipefail
+cd &quot;$WORK/sdk_origin/android14&quot;
+tr -d '\r' &lt; Rockchip_Android14.0_SDK_RELEASE.tar.gz.md5sum.txt | md5sum -c -
+
+mkdir -p &quot;$ANDROID_SDK&quot;
+# 不要把 .md5sum.txt 一起 cat，否则 tar 末尾会报 invalid compressed data
+cat Rockchip_Android14.0_SDK_RELEASE.tar.gz{00..20} | tar -xz -C &quot;$ANDROID_SDK&quot;
+
+cd &quot;$ANDROID_SDK&quot;
+python2.7 .repo/repo/repo sync -l   # 本地恢复工作树（约 175 GiB）
+</code></pre>
+<p><strong>刷入板级文件</strong>（两个 SDK 都解压完成后执行）：</p>
+<pre><code class="language-bash">LINUX_SDK=&quot;$SDK&quot; ANDROID_SDK=&quot;$ANDROID_SDK&quot; \
+  &quot;$WORK/program/sdk-patches/apply.sh&quot;
 </code></pre>
 <ul>
-<li>Linux 6.1 SDK：内核、U-Boot、rkbin、Buildroot/Debian、打包工具；</li>
-<li>Android 14 SDK：当前基线；GKI split boot、non-A/B dynamic super、vendor_boot/metadata ext4 已按 <code>program/build/README.md</code> 的流程生成；</li>
-<li>Rust 目标：</li>
+<li>Linux 6.1 SDK：内核、U-Boot、rkbin、Buildroot/Debian、打包工具；最终版本 v1.3.0e；</li>
+<li>Android 14 SDK：当前基线（实际 kernel 6.1.99）；GKI split boot、non-A/B dynamic super、vendor_boot/metadata ext4 已按 <code>program/build/README.md</code> 的流程生成；</li>
+<li>解压后按 <code>program/inputs.md</code> 准备外部输入（模型、<code>librkllmrt.so</code>、<code>amp.img</code>、<code>MiniLoaderAll.bin</code> 等）；<code>program/build/run.sh</code> 首次会自动构建 <code>hvisor-builder:22.04.5</code> 镜像。</li>
 </ul>
-<pre><code class="language-bash">rustup target add aarch64-unknown-none
+<p><strong>Rust 工具链</strong>（hvisor 的 <code>rust-toolchain.toml</code> 固定 <code>nightly-2026-11-01</code>）：</p>
+<pre><code class="language-bash">export PATH=&quot;$HOME/.cargo/bin:$PATH&quot;
+rustup toolchain install nightly-2026-11-01 --profile minimal
+rustup component add --toolchain nightly-2026-11-01 \
+  rust-src llvm-tools-preview rustfmt clippy rust-analyzer
+rustup component list --installed --toolchain nightly-2026-11-01
 </code></pre>
-<p><strong>工具链</strong>：</p>
+<ul>
+<li><code>rust-src</code> 供 <code>-Z build-std=core,alloc</code> 使用，<code>llvm-tools-preview</code> 提供 <code>llvm-objcopy</code>/<code>llvm-nm</code>（见 <code>hvisor/Makefile</code>）；</li>
+<li>不需要 <code>rustup target add</code>：实际 target <code>aarch64-unknown-none-softfloat</code> 是 rustc 内建 target，由 <code>build-std</code> 编译；</li>
+<li><code>rustup component add</code> 不加 <code>--toolchain</code> 会装到默认 stable，必须指定 <code>--toolchain nightly-2026-11-01</code>。</li>
+</ul>
+<p><strong>交叉工具链</strong>：</p>
 <pre><code class="language-bash">export PATH=&quot;$SDK/prebuilts/gcc/linux-x86/aarch64/gcc-arm-10.3-2021.07-x86_64-aarch64-none-linux-gnu/bin:$PATH&quot;
 aarch64-none-linux-gnu-gcc --version
 </code></pre>

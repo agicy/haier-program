@@ -22,6 +22,9 @@ program/
 ├── inputs.md                          # 仓库外的大输入/预编译产物清单
 └── build/
     ├── Dockerfile                     # Ubuntu 22.04.5，非 root 构建
+    ├── Dockerfile.extract             # 最小解压镜像（含 Python 2.7/7z）
+    ├── extract-sdks.sh                # 宿主机入口：容器内解压两套 SDK
+    ├── extract-sdks-in-container.sh   # 容器内解压 repo/bundle/分卷
     ├── run.sh                         # 宿主机侧 overlay + docker run
     ├── build-in-container.sh          # 容器内构建与产物收集
     └── network/                       # zone0/zone1/zone2 网络脚本
@@ -48,7 +51,10 @@ program/
 ## 重建顺序
 
 ```bash
-# 1. 新解压 SDK 后先刷入板级文件
+# 0. 解压 SDK（在 Ubuntu 22.04 容器内完成，宿主机无需 Python 2.7）
+program/build/extract-sdks.sh
+
+# 1. 新解压 SDK 后先刷入板级文件（extract-sdks.sh 已自动执行；手动解压时再跑）
 LINUX_SDK=~/data/haier/linux61_sdk \
 ANDROID_SDK=~/data/haier/android14_sdk \
 program/sdk-patches/apply.sh

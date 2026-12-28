@@ -57,7 +57,8 @@ RUN rustup toolchain install nightly-2026-11-01 --profile minimal \
 
 COPY --chown=builder:builder build-in-container.sh /usr/local/bin/build-in-container.sh
 COPY --chown=builder:builder build-android-in-container.sh /usr/local/bin/build-android-in-container.sh
+COPY --chown=builder:builder extract-sdks-in-container.sh /usr/local/bin/extract-sdks-in-container.sh
 COPY --chown=builder:builder network /opt/network
-RUN chmod +x /usr/local/bin/build-in-container.sh /usr/local/bin/build-android-in-container.sh /opt/network/*.sh
+RUN chmod +x /usr/local/bin/build-in-container.sh /usr/local/bin/build-android-in-container.sh /usr/local/bin/extract-sdks-in-container.sh /opt/network/*.sh
 
 ENTRYPOINT ["/usr/local/bin/build-in-container.sh"]

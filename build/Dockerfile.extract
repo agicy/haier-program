@@ -1,0 +1,17 @@
+# syntax=docker/dockerfile:1
+#
+# Minimal Ubuntu 22.04.5 image for unpacking the Linux 6.1 / Android 14 SDK
+# archives.  The legacy Firefly repo tool used by the SDK .repo snapshots
+# requires Python 2.7, which Ubuntu 24.04+ hosts no longer ship.
+FROM ubuntu:22.04.5
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates git python2.7 p7zip-full tar gzip coreutils \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY extract-sdks-in-container.sh /usr/local/bin/extract-sdks-in-container.sh
+RUN chmod +x /usr/local/bin/extract-sdks-in-container.sh
+
+ENTRYPOINT ["/usr/local/bin/extract-sdks-in-container.sh"]
