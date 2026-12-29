@@ -124,15 +124,23 @@ partition; it is not referenced by `boot.scr`.
 | `out/hvisor-tool/hvisor`, `hvisor.ko`, `clkset` | `build/run.sh` / `make-rootfs.sh` |
 | `out/hvisor_boot.ext4` | `make-hvisor-boot.sh` |
 | `out/rootfs/zone0_rootfs.img`, `zone1_rootfs.img` | `make-rootfs.sh` |
-| `out/android/zone2_android.img` | `update-android-zone2.sh` |
+| `out/rootfs/zone0_data.img`, `zone1_data.img` | `make-disk-images.sh` |
+| `out/android/zone2_android.img`, `zone2_data.img` | `make-disk-images.sh` + `update-android-zone2.sh` |
 | `deploy/update.img` | `make-deploy.sh` |
 
 ## Reproducibility gaps
 
-The model and RKLLM runtime still need a store/URL (`MODEL_URL`/`RKLLM_URL` or
-the lab `~/workspace/rkllm-deploy` tree).  `parameter.txt` is covered by
-`program/inputs/`.  Rebuilding `amp.img` from the Linux SDK needs the bare-metal
-`arm-none-eabi` GCC and `scons` (installed in the `hvisor-builder:22.04`
-image).  `trust.img` and `MiniLoaderAll.bin` are generated from tracked Linux
-SDK inputs during the compile stage; no prebuilt copy is required.
-`preflight.py` checks the inputs that affect boot correctness.
+On a fresh machine, `program/build/extract-sdks.sh`,
+`program/build/fetch-inputs.sh`, `program/build/run.sh`,
+`program/build/run-android.sh` and `program/build/package.sh` run entirely
+inside `hvisor-builder:22.04` using `sdk_origin/` plus a clone of the
+`luanlai/haier` hvisor branch (see `manual/rk3588-hvisor-manual.md` chapter 17).
+The model, RKLLM runtime and zone1 Python payload are supplied by
+`sdk_origin/prebuilt-inputs.zip` (or `MODEL_URL`/`RKLLM_URL` overrides);
+`parameter.txt` is covered by `program/inputs/`.  `trust.img`,
+`MiniLoaderAll.bin` and `amp.img` are generated from the Linux SDK during the
+compile stage, and `package.sh` creates the data/zone2 disk images from
+scratch rather than requiring a seed `out/`.  `preflight.py` checks the
+resulting deploy material.  Extraction needs about 230 GiB of free space during
+unpack; the Android `.repo` metadata is pruned afterwards (`KEEP_REPO=1`
+keeps it).

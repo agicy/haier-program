@@ -44,10 +44,10 @@ Rust 工具链也安装在镜像内（`nightly-2026-11-01`、`rust-src`、
 `~/.cargo`；hvisor 的 crate 依赖会在容器内按需从网络拉取。
 容器内脚本拆为三个阶段：
 
-- `extract-sdks-in-container.sh`：解压 + 本地 `repo sync` + bundle 升级
+- `extract-sdks-in-container.sh`：解压 + 本地 `repo sync` + bundle 升级（默认丢弃 Android `.repo` 元数据；`KEEP_REPO=1` 保留）
 - `build-in-container.sh [linux|android]`：编译
-- `package-in-container.sh`：`update-android-zone2.sh` → `make-rootfs.sh` →
-  `make-deploy.sh`
+- `package-in-container.sh`：`make-disk-images.sh` → `update-android-zone2.sh` →
+  `make-rootfs.sh` → `make-deploy.sh`；可从空 `out/` 完整生成所有分区盘镜像
 
 第一次会先 `docker build`。容器内始终是构建用户（UID/GID 与宿主一致），
 不会用 root 编译。`extract-sdks.sh` 目标目录必须为空，`APPLY=0` 可跳过
@@ -106,7 +106,7 @@ merged   = program/build/overlay/merged
 
 ```bash
 cd ~/data/haier/program/build
-./package.sh        # 在容器内依次执行 update-android-zone2/make-rootfs/make-deploy
+./package.sh        # 在容器内依次执行 make-disk-images/update-android-zone2/make-rootfs/make-deploy
 ```
 
 `make-rootfs.sh` 依赖容器内的 `7z`/`debugfs`/`e2fsck`/`resize2fs`/`python3`
@@ -190,7 +190,8 @@ console 背压），然后 touch `/run/hvisor-virtio.ready`。随后
 - 旧 Firefly repo 需要 Python 2.7；Dockerfile 已把 `/usr/bin/python`
   指到 Python 2.7；
 - `boot.cmd` 里的 `mmc 0:5` 是示例分区号，必须按实际 GPT 修改；
-- Android 14 不在这套 Linux 构建容器里编译；它有自己的 175G 源码和产物，
-  应单独构建，只把 Android 镜像放进最终交付；
+- Android 14 与 Linux 共用同一个 `hvisor-builder:22.04` 镜像，由
+  `run-android.sh` 在容器内编译；产物在 `android-out/`，由 `package.sh`
+  消费；
 - rootfs 由 `make-rootfs.sh` 从 `sdk_origin` 的 Debian 12 base 生成；
 - 这是一版可审查的脚手架，第一次实际构建后需要按 SDK 的真实产物路径修正。

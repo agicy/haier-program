@@ -7,10 +7,12 @@
 ├── sdk_origin/
 │   ├── linux61/base-v1.1.1e/     # Linux 6.1 原始分卷 + sdk_tools.sh + md5
 │   ├── linux61/bundle/           # v1.1.1e→v1.3.0b→c→d→e 更新包
-│   └── android14/                # Android 14 原始 21 个分卷 + md5 + PDF
+│   ├── linux61/rootfs/           # Debian 12 base rootfs 7z
+│   ├── android14/                # Android 14 原始 21 个分卷 + md5 + PDF
+│   └── prebuilt-inputs.zip       # RKLLM runtime/模型 + zone1-python
 ├── linux61_sdk/                  # 解压后 Linux 6.1 源码，约 40G
-├── android14_sdk/                # 解压并 local sync 后 Android 14，约 175G
-└── logs/                         # 解压、校验、repo/bundle 日志
+├── android14_sdk/                # 解压并 local sync 后 Android 14 工作树（脚本默认删除 .repo）
+└── logs/                         # 历史解压、校验、repo/bundle 日志
 ```
 
 ## Linux 6.1
@@ -50,6 +52,8 @@ linux61_sdk/rtos/bsp/rockchip/rk3588-64/
 
 - checksum：重传后 `Rockchip_Android14.0_SDK_RELEASE.tar.gz00..20` **21/21 全部 OK**；`09`、`12` 均为 4G；
 - 解压后 `.repo` 约 86G；`repo sync -l` 成功，工作树约 175G；
+- `program/build/extract-sdks.sh` 在同步完成后默认删除 `android14_sdk/.repo`
+  以节省空间（`KEEP_REPO=1` 可保留）；构建只使用工作树；
 - Android 版本：
 
 ```text

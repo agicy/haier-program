@@ -30,7 +30,8 @@ program/
     ├── package-in-container.sh        # 容器内打包 rootfs/hvisor_boot/update.img
     ├── fetch-inputs.sh                # 宿主机入口：外部输入准备
     ├── fetch-inputs-in-container.sh   # 容器内解包 prebuilt-inputs.zip/准备输入
-    ├── make-*.sh                      # 各子步骤脚本
+    ├── make-disk-images.sh            # 从零创建 data 盘与 zone2 嵌套 GPT
+    ├── make-*.sh                      # 其余子步骤脚本
     └── network/                       # zone0/zone1/zone2 网络脚本
 ```
 

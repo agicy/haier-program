@@ -41,6 +41,7 @@ docker run --rm -i \
     -e SDK_ORIGIN=/sdk-origin \
     -e SDK=/sdk \
     -e ANDROID_SDK=/android-sdk \
+    -e KEEP_REPO="${KEEP_REPO:-0}" \
     -v "$SDK_ORIGIN:/sdk-origin:ro" \
     -v "$SDK:/sdk:rw" \
     -v "$ANDROID_SDK:/android-sdk:rw" \

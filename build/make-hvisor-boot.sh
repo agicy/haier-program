@@ -76,7 +76,7 @@ z2_init_addr=$(printf '0x%x' $((z2_start + z2_vendor_aligned)))
 z2_size=$((z2_vendor_aligned + z2_init_size))
 patch_initrd "$OUT/boot/zone2-android.dtb" "$z2_start" "$z2_size"
 patch_initrd "$TREE/zone2-android.dtb" "$z2_start" "$z2_size"
-patch_initrd "$TREE/zone2-android14.dtb" "$z2_start" "$z2_size"
+# zone2-android14.dtb is installed from the patched $OUT/boot copy below.
 
 patch_zone2_cfg() {
     python3 - "$1" "$z2_init_addr" <<'PY'

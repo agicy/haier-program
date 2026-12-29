@@ -26,7 +26,8 @@ Z2="$OUT/android/zone2_android.img"
 [ -f "$AIMG/init_boot.img" ] || { echo "missing new init_boot.img" >&2; exit 1; }
 [ -f "$AIMG/vendor_boot.img" ] || { echo "missing new vendor_boot.img" >&2; exit 1; }
 [ -f "$AIMG/super.img" ] || { echo "missing new super.img" >&2; exit 1; }
-[ -f "$Z2" ] || { echo "missing zone2_android.img" >&2; exit 1; }
+[ -f "$Z2" ] || { echo "missing zone2_android.img (run package.sh to create it)" >&2; exit 1; }
+mkdir -p "$OUT/android" "$TREE" "$OUT/final/direct"
 
 # Patch the metadata filesystem type in both copies of the Android fstab.
 # The source tree also has BOARD_USE_EXT4_METADATA, but deployment must work
@@ -141,7 +142,7 @@ done
 
 mkdir -p "$OUT/android"
 for f in boot.img init_boot.img vendor_boot.img dtbo.img vbmeta.img \
-         baseparameter.img super.img resource.img parameter.txt update.img; do
+         baseparameter.img super.img resource.img parameter.txt; do
     src="$AIMG/$f"
     [ -f "$src" ] || src="$ROCKDEV/$f"
     [ -f "$src" ] || { echo "missing $f in Android output" >&2; exit 1; }
@@ -175,10 +176,15 @@ debugfs_put() {
     debugfs -w -R "rm $dst" "$ROOTFS_IMG" >/dev/null 2>&1 || true
     debugfs -w -R "write $src $dst" "$ROOTFS_IMG" >/dev/null
 }
-debugfs_put "$TREE/zone2-android14-Image" /opt/hvisor/zone2-android14-Image
-debugfs_put "$TREE/zone2-android14-ramdisk" /opt/hvisor/zone2-android14-ramdisk
-debugfs_put "$TREE/zone2-android14-vendor-ramdisk" \
-    /opt/hvisor/zone2-android14-vendor-ramdisk
+# On a clean build the rootfs has not been created yet; make-rootfs.sh stages
+# these three files from $TREE into the new rootfs, and make-hvisor-boot.sh
+# refreshes them again afterwards.
+if [ -f "$ROOTFS_IMG" ]; then
+    debugfs_put "$TREE/zone2-android14-Image" /opt/hvisor/zone2-android14-Image
+    debugfs_put "$TREE/zone2-android14-ramdisk" /opt/hvisor/zone2-android14-ramdisk
+    debugfs_put "$TREE/zone2-android14-vendor-ramdisk" \
+        /opt/hvisor/zone2-android14-vendor-ramdisk
+fi
 
 # Nested GPT offsets (1 MiB units) from the existing zone2 system disk.
 dd if="$OUT/android/dtbo.img"          of="$Z2" bs=1M seek=21   conv=notrunc status=none
@@ -212,6 +218,7 @@ dd if="$META_IMG" of="$Z2" bs=1M seek=960 conv=notrunc status=none
 
 # out/final/direct/zone2_android.img is a hardlink to out/android/zone2_android.img;
 # the dd writes above update the shared inode, so no copy is needed.
+ln -f "$Z2" "$OUT/final/direct/zone2_android.img"
 
 echo "zone2 Android artifacts refreshed:"
 stat -c '%n %s bytes' "$TREE/zone2-android14-Image" \

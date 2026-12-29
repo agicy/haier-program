@@ -92,4 +92,12 @@ cd "$ANDROID_SDK"
 # 6.1 SDK repo (1.23) needs Python 2.7.
 python3 .repo/repo/repo sync -l
 
+# The source working trees are complete after sync; .repo only duplicates
+# git object stores (~86 GiB) and is not used by the build scripts.  Drop it
+# to keep a clean rebuild within disk budget unless KEEP_REPO=1 is set.
+if [ "${KEEP_REPO:-0}" != "1" ]; then
+    rm -rf "$ANDROID_SDK/.repo"
+    echo "==> Android 14 SDK: pruned .repo metadata (KEEP_REPO=1 keeps it)"
+fi
+
 echo "==> all SDKs extracted"

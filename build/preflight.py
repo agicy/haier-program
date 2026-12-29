@@ -242,6 +242,10 @@ def check_zone2_boot_ramdisk() -> None:
             fail(f"zone2 vendor ramdisk loads problematic modules: {bad}")
         else:
             ok("zone2 vendor ramdisk excludes zone2-problematic modules")
+        if "phy-rockchip-inno-usb2.ko" in mods:
+            ok("zone2 vendor ramdisk loads phy-rockchip-inno-usb2.ko")
+        else:
+            fail("zone2 vendor ramdisk does not load phy-rockchip-inno-usb2.ko")
     dts = decompile(BOOT / "zone2-android.dtb")
     if "androidboot.force_normal_boot=1" not in dts:
         fail("zone2 GKI DTB lacks force_normal_boot=1")
@@ -936,8 +940,8 @@ def check_parameter() -> None:
 def main() -> int:
     for p, what in (
         (FINAL / "update.img", "update.img"),
-        (FINAL / "hvisor_boot.ext4", "hvisor_boot.ext4"),
-        (OUT / "amp" / "amp.img", "amp.img"),
+        (OUT / "hvisor_boot.ext4", "hvisor_boot.ext4"),
+        (FINAL / "Image" / "amp.img", "amp.img"),
         (OUT / "boot" / "zone0.dtb", "zone0.dtb"),
         (OUT / "boot" / "zone1-linux-npu.dtb", "zone1 DTB"),
         (OUT / "boot" / "zone2-android.dtb", "zone2 DTB"),

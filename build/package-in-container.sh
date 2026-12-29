@@ -23,12 +23,8 @@ die() { echo "package: $*" >&2; exit 1; }
 [ -d "$ANDROID_SDK" ] || die "missing Android SDK: $ANDROID_SDK"
 [ -d "$ANDROID_OUT" ] || die "missing android-out: $ANDROID_OUT"
 [ -f "$ARCHIVE" ] || die "missing Debian base archive: $ARCHIVE"
-for f in "$OUT/rootfs/zone0_rootfs.img" "$OUT/android/zone2_android.img"; do
-    [ -f "$f" ] || die "missing $f (seed out/ from an existing build first)"
-done
-[ -d "$OUT/hvisor_boot-tree" ] || die "missing $OUT/hvisor_boot-tree"
 
-mkdir -p "$OUT" "$D"
+mkdir -p "$OUT" "$D" "$OUT/rootfs" "$OUT/android" "$OUT/hvisor_boot-tree" "$OUT/final/direct"
 
 export HAIER PROG OUT HV ANDROID_OUT ANDROID_SDK D ARCHIVE
 export RKIMAGE="${RKIMAGE:-$ANDROID_SDK/RKTools/linux/Linux_Pack_Firmware/rockdev/rkImageMaker}"
@@ -49,6 +45,10 @@ if [ ! -f "$OUT/final/Image/amp.img" ]; then
     [ -f "$PROG/build/make-amp.sh" ] || die "missing $PROG/build/make-amp.sh"
     SDK="$LINUX_SDK" OUT="$OUT" sh "$PROG/build/make-amp.sh"
 fi
+
+# Create blank data disks and the nested zone2 GPT from scratch when this is
+# a clean build (existing images are reused).
+bash "$PROG/build/make-disk-images.sh"
 
 bash "$PROG/build/update-android-zone2.sh"
 bash "$PROG/build/make-rootfs.sh"

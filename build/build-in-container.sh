@@ -241,9 +241,13 @@ build_android() {
           out/target/product/sysoul_x3300/vendor_dlkm.img \
           out/target/product/sysoul_x3300/system_dlkm.img
 
-    local BUILD_ARGS="${ANDROID_BUILD_ARGS:--AKCu}"
+    # -u (Rockchip update.img) is intentionally omitted: this project packs its
+    # own update.img from Linux U-Boot/MiniLoaderAll in the package stage, and
+    # the Android build has no u-boot/ MiniLoaderAll to satisfy Rockchip's
+    # mkupdate.sh.  Keep stdin closed so a failed prompt cannot hang.
+    local BUILD_ARGS="${ANDROID_BUILD_ARGS:--AKC}"
     # shellcheck disable=SC2086
-    ./build.sh $BUILD_ARGS -d rk3588-sysoul_x3300 -J"$(nproc)"
+    ./build.sh $BUILD_ARGS -d rk3588-sysoul_x3300 -J"$(nproc)" < /dev/null
 
     # No Bluetooth hardware: the product disables BOARD_BLUETOOTH_SUPPORT, so no
     # BT feature XML may survive.  WiFi has no hardware either, but system_server

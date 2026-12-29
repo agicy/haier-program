@@ -21,7 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     qemu-user-static debootstrap mmdebstrap fakeroot \
     7zip p7zip-full zstd xz-utils bzip2 \
     cpio rsync unzip zip file \
-    e2fsprogs gdisk parted dosfstools mtools \
+    e2fsprogs gdisk parted dosfstools mtools kmod \
     u-boot-tools device-tree-compiler swig \
     liblz4-tool libyaml-dev lib32z1 libc6-i386 \
     openjdk-8-jdk libncurses5 libtinfo5 lib32stdc++6 \
