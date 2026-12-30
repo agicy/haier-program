@@ -4,7 +4,7 @@
 # Usage:
 #   LINUX_SDK=~/data/haier/linux61_sdk \
 #   ANDROID_SDK=~/data/haier/android14_sdk \
-#   ./program/patches/apply.sh
+#   ./program/sdk-patches/apply.sh
 #
 # The files here are full copies, not patches: they replace the SDK's
 # Makefile/config/DTS/product files with the versions this project builds.

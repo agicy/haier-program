@@ -17,7 +17,7 @@ After extracting a fresh SDK, apply the board files:
 ```bash
 LINUX_SDK=~/data/haier/linux61_sdk \
 ANDROID_SDK=~/data/haier/android14_sdk \
-program/patches/apply.sh
+program/sdk-patches/apply.sh
 ```
 
 The hvisor tree is a separate git repository; `program/build/run.sh` mounts it

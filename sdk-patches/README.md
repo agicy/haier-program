@@ -10,7 +10,7 @@ project.
 ```bash
 LINUX_SDK=~/data/haier/linux61_sdk \
 ANDROID_SDK=~/data/haier/android14_sdk \
-program/patches/apply.sh
+program/sdk-patches/apply.sh
 ```
 
 The script copies every file under `linux61/` and `android14/` over the

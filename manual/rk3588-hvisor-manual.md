@@ -776,7 +776,7 @@ cd ~/data/haier
 1. 校验 `sdk_origin` 下的 md5；
 2. 解压并本地 `repo sync -l` Linux 6.1 SDK，顺序应用 4 个 bundle，建立 `.chips/rk3588` 软链；
 3. 解压并本地 `repo sync -l` Android 14 SDK（使用镜像内 Python 3）；同步完成后默认删除 Android `.repo` 元数据以节省约 86 GiB 空间（需要保留时设 `KEEP_REPO=1`）；
-4. 宿主机侧运行 `program/patches/apply.sh`，把 sysoul_x3300 的 DTS/defconfig/product 文件刷入两个 SDK（`APPLY=0` 可跳过）。
+4. 宿主机侧运行 `program/sdk-patches/apply.sh`，把 sysoul_x3300 的 DTS/defconfig/product 文件刷入两个 SDK（`APPLY=0` 可跳过）。
 
 要求 `linux61_sdk/` 和 `android14_sdk/` 目标目录不存在或为空，否则脚本拒绝覆盖。产物为 `linux61_sdk/` 与 `android14_sdk/`。
 

@@ -2045,7 +2045,7 @@ git submodule update --init --recursive</code></pre>
 <li>校验 <code>sdk_origin</code> 下的 md5；</li>
 <li>解压并本地 <code>repo sync -l</code> Linux 6.1 SDK，顺序应用 4 个 bundle，建立 <code>.chips/rk3588</code> 软链；</li>
 <li>解压并本地 <code>repo sync -l</code> Android 14 SDK（使用镜像内 Python 3）；同步完成后默认删除 Android <code>.repo</code> 元数据以节省约 86 GiB 空间（需要保留时设 <code>KEEP_REPO=1</code>）；</li>
-<li>宿主机侧运行 <code>program/patches/apply.sh</code>，把 sysoul_x3300 的 DTS/defconfig/product 文件刷入两个 SDK（<code>APPLY=0</code> 可跳过）。</li>
+<li>宿主机侧运行 <code>program/sdk-patches/apply.sh</code>，把 sysoul_x3300 的 DTS/defconfig/product 文件刷入两个 SDK（<code>APPLY=0</code> 可跳过）。</li>
 </ol>
 <p>要求 <code>linux61_sdk/</code> 和 <code>android14_sdk/</code> 目标目录不存在或为空，否则脚本拒绝覆盖。产物为 <code>linux61_sdk/</code> 与 <code>android14_sdk/</code>。</p>
 <h3 id="174-fetch-inputs">17.4 准备预编译输入<a class="headerlink" href="#174-fetch-inputs" title="Permanent link">#</a></h3>

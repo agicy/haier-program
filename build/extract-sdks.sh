@@ -51,5 +51,5 @@ docker run --rm -i \
 
 if [ "$APPLY" = "1" ]; then
     LINUX_SDK="$SDK" ANDROID_SDK="$ANDROID_SDK" \
-        "$PROG_DIR/../patches/apply.sh"
+        "$PROG_DIR/../sdk-patches/apply.sh"
 fi
