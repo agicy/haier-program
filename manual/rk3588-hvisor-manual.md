@@ -209,11 +209,12 @@ U-Boot (eMMC)
 
 ### 5.1 U-Boot
 
-- 从 eMMC 启动；
-- `hvisor_boot` 上放 `boot.scr`；
-- 编译期 `bootcmd` 加载 `boot.scr`，`CONFIG_BOOTDELAY=5`；
-- 5 秒内按键进入 U-Boot prompt，否则执行启动脚本；
-- 旧的保存环境会覆盖 `CONFIG_BOOTCOMMAND`/`CONFIG_BOOTDELAY`，首次需 `env default -a; saveenv` 或擦环境。
+- 从 eMMC 启动：SPL（在引导区 loader 中）加载 `uboot` 分区的 4 MiB FIT（`uboot.img`，双份 U-Boot），U-Boot 再按默认 `bootcmd` 启动；
+- `hvisor_boot`（GPT 第 5 分区）根目录放 `boot.scr`；`parameter.txt` 必须把该分区标为 `bootable`：`0x00100000@0x0000a000(hvisor_boot:bootable)`；
+- U-Boot 编译期 `bootcmd` 是 Rockchip 默认的 `RKIMG_BOOTCOMMAND`：`boot_android ${devtype} ${devnum}; boot_fit; bootrkp; run distro_bootcmd;`。`distro_bootcmd` 通过 `part list mmc 0 -bootable` 扫描标记为 bootable 的分区，在 `hvisor_boot` 找到 `boot.scr` 后 `source` 执行（`boot.scr` 内即 §5.2 的加载命令）；
+- `CONFIG_BOOTDELAY=5`：串口打印 `Hit key to stop autoboot('CTRL+C'): 5`，5 秒内按键（Ctrl+C）进 U-Boot prompt，否则执行 `bootcmd`；
+- 本构建未启用持久化环境（`CONFIG_ENV_IS_NOWHERE=y`），每次启动都打印 `Using default environment`；若串口看到旧环境变量覆盖 `bootcmd`/`bootdelay`，`env default -a` 即可（不需要/不能 `saveenv`）；
+- 如果 GPT 里没有任何 bootable 分区（例如用不带 `:bootable` 的 `parameter.txt` 重建过 GPT），`distro_bootcmd` 只会尝试扫描分区 1（`security`，无文件系统），随后 `boot_android`/`boot_fit`/`bootrkp`/PXE 都失败并停在 `=>` prompt，**不会加载 `boot.scr`**。修复见 §7.7。
 
 ### 5.2 地址
 
@@ -338,12 +339,9 @@ COMPRESSION=gzip make u-boot.itb
   ```bash
   mkimage -A arm64 -T script -C none -n "hvisor boot" -d boot.cmd boot.scr
   ```
-- 编译期 `CONFIG_BOOTCOMMAND` 指向：
-  ```text
-  ext4load mmc 0:5 0x43000000 boot.scr; source 0x43000000
-  ```
-- `CONFIG_BOOTDELAY=5`：5 秒内按键进 prompt，否则执行 `bootcmd`。
-- 若保存过旧环境，首次 `env default -a; saveenv` 或擦环境，否则旧 `bootcmd`/`bootdelay` 会覆盖编译期默认值。
+- **U-Boot 如何找到 `boot.scr`**：本 U-Boot 的默认 `bootcmd` 是 Rockchip 的 `RKIMG_BOOTCOMMAND`（`boot_android ...; boot_fit; bootrkp; run distro_bootcmd;`），其中 `distro_bootcmd` 用 `part list mmc 0 -bootable` 找可启动分区并在其根目录查找 `boot.scr`。因此 `parameter.txt` 必须把 `hvisor_boot` 标为 bootable：`0x00100000@0x0000a000(hvisor_boot:bootable)`（`inputs/parameter.txt` 已包含）；GPT 由 `update.img` 里的 `parameter.txt`（`UF`）或 `upgrade_tool DI -p parameter.txt` 生成。若 `hvisor_boot` 没有 bootable 标志，U-Boot 不会扫描第 5 分区，会停在 `=>` prompt。
+- `CONFIG_BOOTDELAY=5`：串口打印 `Hit key to stop autoboot('CTRL+C'): 5`，5 秒内按键进 prompt，否则执行 `bootcmd`。
+- 本构建未启用持久化环境（`CONFIG_ENV_IS_NOWHERE=y`），每次启动打印 `Using default environment`；若旧环境变量覆盖 `bootcmd`/`bootdelay`，`env default -a` 即可。
 
 ### 6.7 Linux kernel（zone0/zone1）
 
@@ -413,7 +411,7 @@ lunch sysoul_x3300-userdebug
 | `flash-full-deploy.sh` | direct 烧录：`WL` 11 个分区 + `UL` loader；支持 `--write-parameter`、`--skip-loader`、`--verify-checksums` |
 | `rebind-gpu.sh` | zone2 Android GPU 首次 probe 失败时的临时绕过（SSH 到 zone0 向 zone2 console 注入 rebind） |
 
-> **今天（只烧 update.img）走 §7.4；换 rootfs/Android/全盘重装走 §7.5。** 两条路径都依赖 `deploy/parameter.txt` 的 LBA 与 `deploy/bootloader/MiniLoaderAll.bin`。
+> 两条路径都依赖 `deploy/parameter.txt` 的 LBA 与 `deploy/bootloader/MiniLoaderAll.bin`。`parameter.txt` 必须把 `hvisor_boot` 标为 `bootable`（`0x00100000@0x0000a000(hvisor_boot:bootable)`），U-Boot 的 `distro_bootcmd` 才会扫描它并加载 `boot.scr`（见 §5.1、§6.6）。
 
 ### 7.1 烧录制品与校验
 
@@ -520,6 +518,7 @@ D=~/data/haier/deploy
 **说明**：
 
 - `update.img` 里只有启动链和 `parameter.txt`，`UF` 会更新 GPT 并重写上述 7 个分区；`zone0_rootfs`/`zone0_data`/`zone1_rootfs`/`zone1_data`/`zone2_android`/`zone2_data` 保持原样（新板或换内容需 §7.5）。
+- `update.img` 内 `parameter.txt` 的 `hvisor_boot` 带 `bootable` 标志（`(hvisor_boot:bootable)`），`UF` 重建 GPT 后会保留该标志，U-Boot 的 `distro_bootcmd` 才能扫描第 5 分区并加载 `boot.scr`；若日志停在 `=>`、出现 `bootrkp` 报错，按 §7.7 检查。
 - 烧完先看 UART2 是否有 U-Boot/hvisor 输出（§7.6）；冷启动进 Maskrom 说明 loader 未生效/损坏，用 §7.1 校验后重烧。
 
 ### 7.5 direct 分区烧录（11 个分区 + loader）
@@ -550,7 +549,7 @@ cd ~/data/haier/program/build
 | zone2_android | `0x5912000` | `direct/zone2_android.img` |
 | zone2_data | `0x6912000` | `direct/zone2_data.img` |
 
-- `--write-parameter`：在 Loader 模式下先执行 `upgrade_tool DI -p deploy/parameter.txt`（重建 GPT/parameter）；全新 eMMC 或 GPT 不匹配时必须先做（等价于先烧一次 `update.img` 或单独 `DI -p`）；
+- `--write-parameter`：在 Loader 模式下先执行 `upgrade_tool DI -p deploy/parameter.txt`（重建 GPT/parameter）；全新 eMMC 或 GPT 不匹配时必须先做（等价于先烧一次 `update.img` 或单独 `DI -p`）。`parameter.txt` 中 `(hvisor_boot:bootable)` 会写入 GPT 的 Legacy BIOS bootable 属性；
 - `--skip-loader`：不动 eMMC loader（eMMC 上已是好 loader 时）；
 - `--loader PATH`、`--allow-unknown-loader`：同 §7.4；
 - 日志写入 `deploy/flash-full-deploy-<timestamp>.log`。
@@ -606,7 +605,7 @@ sync
 
 ### 7.6 首次启动、验证与 GPU rebind
 
-1. UART2 接好（1500000 8N1）并上电；U-Boot 打印 `Hit any key to stop autoboot: 5`，不按键则执行 `bootcmd` 读取 `hvisor_boot`（第 5 分区）的 `boot.scr`；
+1. UART2 接好（1500000 8N1）并上电；U-Boot 打印 `Hit key to stop autoboot('CTRL+C'): 5`，不按键则执行 `bootcmd`：`distro_bootcmd` 扫描 bootable 分区（`hvisor_boot`，第 5 分区）并加载其根目录的 `boot.scr`；
 2. `boot.scr` 依次加载 `hvisor.bin@0x500000`、`sysoul_iron.dtb@0x400000`、`zone0.dtb@0x21000000`、`Image@0x21400000`、`zone0-initramfs.cpio.gz@0x24000000`，然后 `bootm 0x500000 - 0x400000`；后续地址见 §5.2；
 3. 看到 hvisor 日志、zone0 Linux 启动；systemd 服务依次拉起 `hvisor-virtio` → `hvisor-dclk` → `hvisor-zones` → `zone0-dhcp`，zone1/zone2 自动启动；
 4. 网络验证（主机 192.168.255.1）：`ping 192.168.255.2/3/4`；`curl -s http://192.168.255.3:8080/api/status`；
@@ -623,7 +622,7 @@ sync
    - 若 zone0 尚未配管理 IP，在 UART2 root shell 执行 `ip link set br0 up; ip addr replace 192.168.255.2/24 dev br0`；
    - `rebind-gpu.sh` 需要主机有 `sshpass`；
    - 也可手动在 zone2 console 用 `su 0 sh -c 'echo fb000000.gpu > /sys/bus/platform/drivers/mali/bind'` 注入（命令与 `rebind-gpu.sh` 相同）；
-7. 若 U-Boot 停在 prompt 或没进 hvisor：`printenv bootcmd`/`bootdelay`，必要时 `env default -a; saveenv`；确认 `hvisor_boot` 是第 5 分区且 `boot.scr` 存在。
+7. 若 U-Boot 停在 prompt 或没进 hvisor：`printenv bootcmd`/`bootdelay`，必要时 `env default -a`；确认 `hvisor_boot` 是第 5 分区、在 GPT 中 bootable（`part list mmc 0 -bootable devplist; printenv devplist` 应为 5），且 `boot.scr` 存在。
 
 ### 7.7 烧录与启动故障对照
 
@@ -638,6 +637,8 @@ sync
 | 串口乱码/无输出 | 波特率 1500000 8N1，接 UART2（不是 UART5 AMP 口） |
 | 烧完 update.img 后 rootfs/Android 还是旧内容 | 正常：update.img 只含启动链；大分区用 §7.5 direct 或 dd |
 | 烧完 update.img 后分区表不对 | GPT 由 `parameter.txt` 决定；用 §7.5 `--write-parameter` 或 direct 全量重写 |
+| U-Boot 打印 `boot_android`/`boot_fit`/`bootrkp`/PXE 失败后停在 `=>`，未加载 `boot.scr` | GPT 中没有任何 bootable 分区：`hvisor_boot` 缺少 bootable 标志。确认 `parameter.txt` 为 `(hvisor_boot:bootable)`（`inputs/parameter.txt`），重烧 `update.img`（`UF` 会重建 GPT）；或在 root Linux 上执行 `sgdisk -A 5:set:2 /dev/mmcblk0` |
+| `printenv bootcmd` 是 `boot_android ... distro_bootcmd` 而不是 `boot.scr` | 正常：本 U-Boot 就是靠 `distro_bootcmd` 扫描 bootable 分区找 `boot.scr`（见 §5.1）；检查 bootable 标志与 `hvisor_boot`/boot.scr |
 | Android 起来后黑屏/SurfaceFlinger 崩溃循环 | GPU 首次 probe 失败；运行 `rebind-gpu.sh`（§7.6） |
 
 ---
@@ -869,15 +870,16 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 
 ### 13.4 U-Boot 恢复
 
-- 5 秒超时内进入 prompt；
-- 可从 hvisor_boot 备份或外部介质加载；
-- 旧环境变量可能覆盖 bootcmd/bootdelay，必要时 `env default -a; saveenv`。
+- 5 秒内（`Hit key to stop autoboot('CTRL+C'): 5`）按 Ctrl+C 进入 U-Boot prompt；
+- 可从 hvisor_boot 备份或外部介质加载；`boot.scr` 缺失时手动 `ext4load mmc 0:5 0x43000000 boot.scr; source 0x43000000` 可应急启动；
+- 本构建为 `CONFIG_ENV_IS_NOWHERE`（每次 `Using default environment`）；若旧环境变量覆盖 bootcmd/bootdelay，`env default -a` 即可；
+- GPT 无 bootable 分区导致 `distro_bootcmd` 找不到 `boot.scr`：在 root Linux 上 `sgdisk -A 5:set:2 /dev/mmcblk0`，或用带 `(hvisor_boot:bootable)` 的 `parameter.txt` 重烧 `update.img`。
 
 ### 13.5 Bootloader / 整板恢复（Loader 与 Maskrom）
 
 - 板子起不来/冷启动进 Maskrom：用 `program/build/flash-update-img.sh`（自动处理 Loader/Maskrom 并校验 loader），或按 §7.4 手动 `DB` + `UF`；需要连 rootfs/Android 一起恢复时用 `flash-full-deploy.sh`（§7.5）。
 - 只换 eMMC loader：Loader 模式下 `upgrade_tool UL deploy/bootloader/MiniLoaderAll.bin`；Maskrom 下先 `DB` 再 `UL`。写入前必须确认 loader ≥ 400,000 B 且含 `ddr-v1.`（坏的 358,848 B loader 会让板子冷启动直接回 Maskrom）。
-- U-Boot 环境覆盖导致不进 hvisor：5 秒内进 prompt 执行 `env default -a; saveenv`。
+- U-Boot 进 prompt 但 `distro_bootcmd` 找不到 `boot.scr`：确认 `hvisor_boot` 在 GPT 中为 bootable（`parameter.txt` 的 `(hvisor_boot:bootable)`）；可用 `sgdisk -A 5:set:2` 或重烧 `update.img` 修复。
 - 更新前备份 `hvisor_boot` 到 `zone0_data/backup/`，失败时可用 dpkg/直刷回退。
 
 ---
@@ -890,7 +892,7 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 | 烧录后冷启动进 Maskrom、UART2 无输出 | loader 缺 DDR init（`ddr-v1.`）；用 510,400 B 好 loader 重烧（§7.4） |
 | 烧录 `DB` 报 `check ddr`/`check usb` | 断电约 30 s 再上电重试 |
 | 烧录 `UL` 报 `Test Device` | 断电上电回 BootROM Maskrom 后重试 |
-| U-Boot 不进 hvisor | boot.scr 路径、ext4 读取、bootcmd、环境变量 |
+| U-Boot 不进 hvisor | boot.scr 路径、ext4 读取、`hvisor_boot` 是否 bootable（`distro_bootcmd` 只扫描 bootable 分区）、环境变量 |
 | hvisor 启动后 zone0 挂起 | kernel/DTB/initramfs 地址（0x21000000/0x21400000/0x24000000）、hvisor_boot 文件、串口 |
 | zone1 起不来 | hvisor-tool、内存/CPU、virtio/SCMI、kernel/DTB |
 | Android 起不来 / SurfaceFlinger 崩溃循环 | 先看是否 GPU 首次 probe 失败（`Failed to soft-reset GPU`）；运行 `rebind-gpu.sh`（§7.6） |
@@ -950,7 +952,7 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 ### 16.3 部署检查清单
 
 - [ ] eMMC GPT 分区与 §4 一致；
-- [ ] `update.img` md5 与 SFI 8 个条目校验通过；loader ≥ 400,000 B 且含 `ddr-v1.`；
+- [ ] `update.img` md5 与 SFI 8 个条目校验通过；loader ≥ 400,000 B 且含 `ddr-v1.`；`parameter.txt` 的 `hvisor_boot` 带 `:bootable`；
 - [ ] 烧录后 UART2 从 U-Boot → hvisor → zone0 正常启动（冷启动不再回 Maskrom）；
 - [ ] bootloader/hvisor_boot/amp 写入；
 - [ ] zone0/zone1 rootfs ro + data；
@@ -1148,14 +1150,16 @@ cd ~/data/haier/program/build
 ### 17.9 启动：boot.scr + 5 秒打断
 
 1. 串口接 UART2，1500000 8N1；上电。
-2. U-Boot 打印 `Hit any key to stop autoboot: 5`：
-   - 需要维护：5 秒内按键进 prompt；
-   - 不打断：执行 `bootcmd`，读取 `boot.scr`。
-3. 默认 `bootcmd`：
+2. U-Boot 打印 `Hit key to stop autoboot('CTRL+C'): 5`：
+   - 需要维护：5 秒内按键（Ctrl+C）进 prompt；
+   - 不打断：执行默认 `bootcmd`。
+3. 默认 `bootcmd` 是 Rockchip 的 `RKIMG_BOOTCOMMAND`：
 
 ```text
-ext4load mmc 0:5 0x43000000 boot.scr; source 0x43000000
+boot_android ${devtype} ${devnum};boot_fit;bootrkp;run distro_bootcmd;
 ```
+
+   其中 `distro_bootcmd` 用 `part list mmc 0 -bootable` 找到 bootable 分区（`hvisor_boot`，第 5 分区），在其根目录查找 `boot.scr` 并 `source`（脚本被读到 `scriptaddr=0x00300000`）。这要求 `parameter.txt` 中 `hvisor_boot` 带 `:bootable`（`0x00100000@0x0000a000(hvisor_boot:bootable)`）。
 
 4. `boot.scr` 加载并执行（`hvisor_boot` 为 GPT 第 5 分区）：
 
@@ -1170,9 +1174,9 @@ bootm 0x500000 - 0x400000
 
 5. 看到 hvisor 日志、zone0 内核启动、登录提示。
 6. 若没进 hvisor：
-   - 确认 `hvisor_boot` 分区号、ext4/FAT 读取；
-   - `printenv bootcmd`/`bootdelay`；
-   - 旧环境变量用 `env default -a; saveenv` 清掉。
+   - 确认 `hvisor_boot` 分区号、ext4 读取、GPT 中 `hvisor_boot` 是否 bootable（`part list mmc 0 -bootable devplist; printenv devplist` 应输出 5）；
+   - `printenv bootcmd`/`bootdelay`；本 U-Boot 为 `CONFIG_ENV_IS_NOWHERE`（`Using default environment`），旧环境覆盖时 `env default -a`；
+   - 手动应急：`ext4load mmc 0:5 0x43000000 boot.scr; source 0x43000000`。
 
 ### 17.10 root Linux 内启动两个 zone
 
@@ -1317,7 +1321,7 @@ systemctl stop rkllm-web
 ### 17.13 一页验收清单
 
 - [ ] SDK/工具链版本固定；hvisor/hvisor-tool ABI 一致；
-- [ ] `preflight.log` 0 failures；`update.img` md5/SFI 校验通过；loader 含 `ddr-v1.`；
+- [ ] `preflight.log` 0 failures；`update.img` md5/SFI 校验通过；loader 含 `ddr-v1.`；`hvisor_boot` 在 GPT 中 bootable；
 - [ ] hvisor.bin、boot.scr、DTB、Image、zone kernel/DTB 在 hvisor_boot；
 - [ ] GPT 分区名/偏移与 §4.2 一致；hvisor_boot ext4 可读；
 - [ ] amp 分区/U-Boot AMP/UART5 输出；

@@ -606,7 +606,8 @@ def check_blk_images() -> None:
             for item in m.group(1).split(","):
                 mm = re.match(r"0x[0-9a-f]+@0x[0-9a-f]+\(([^)]+)\)", item)
                 if mm:
-                    parts.add(mm.group(1))
+                    # Optional partition attributes follow a ':' (e.g. hvisor_boot:bootable).
+                    parts.add(mm.group(1).split(":", 1)[0])
     for cfg_name in ("zones-npu-android.json", "zone2-android.json"):
         cfg = CONFIGS / cfg_name
         if not cfg.is_file():
@@ -931,10 +932,14 @@ def check_parameter() -> None:
         fail("parameter.txt has no mtdparts CMDLINE")
         return
     parts: dict[str, tuple[int, int]] = {}
+    attrs: dict[str, set[str]] = {}
     for item in m.group(1).split(","):
         mm = re.match(r"0x([0-9a-f]+)@0x([0-9a-f]+)\(([^)]+)\)", item)
         if mm:
-            parts[mm.group(3)] = (int(mm.group(1), 16), int(mm.group(2), 16))
+            raw = mm.group(3)
+            name, _, rest = raw.partition(":")
+            parts[name] = (int(mm.group(1), 16), int(mm.group(2), 16))
+            attrs[name] = {a for a in rest.split(":") if a}
     for name in ("hvisor_boot", "amp", "zone0_rootfs", "zone1_rootfs", "zone2_android"):
         if name in parts:
             ok(f"parameter {name}")
@@ -946,6 +951,12 @@ def check_parameter() -> None:
             ok("parameter hvisor_boot size 512MiB")
         else:
             fail("parameter hvisor_boot is not 512MiB")
+    if "hvisor_boot" in attrs:
+        if "bootable" in attrs["hvisor_boot"]:
+            ok("parameter hvisor_boot is bootable (distro_bootcmd scans it for boot.scr)")
+        else:
+            fail("parameter hvisor_boot is not marked bootable (:bootable); "
+                 "U-Boot distro_bootcmd will not scan it for boot.scr")
     if "mmc 0:5" in (BOOT / "boot.cmd").read_text() and "hvisor_boot" in parts:
         # GPT partition numbers start at 1 in parameter order.
         order = list(parts)

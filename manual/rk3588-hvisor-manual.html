@@ -1123,11 +1123,12 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 <h2 id="5">5. 启动链<a class="headerlink" href="#5" title="Permanent link">#</a></h2>
 <h3 id="51-u-boot">5.1 U-Boot<a class="headerlink" href="#51-u-boot" title="Permanent link">#</a></h3>
 <ul>
-<li>从 eMMC 启动；</li>
-<li><code>hvisor_boot</code> 上放 <code>boot.scr</code>；</li>
-<li>编译期 <code>bootcmd</code> 加载 <code>boot.scr</code>，<code>CONFIG_BOOTDELAY=5</code>；</li>
-<li>5 秒内按键进入 U-Boot prompt，否则执行启动脚本；</li>
-<li>旧的保存环境会覆盖 <code>CONFIG_BOOTCOMMAND</code>/<code>CONFIG_BOOTDELAY</code>，首次需 <code>env default -a; saveenv</code> 或擦环境。</li>
+<li>从 eMMC 启动：SPL（在引导区 loader 中）加载 <code>uboot</code> 分区的 4 MiB FIT（<code>uboot.img</code>，双份 U-Boot），U-Boot 再按默认 <code>bootcmd</code> 启动；</li>
+<li><code>hvisor_boot</code>（GPT 第 5 分区）根目录放 <code>boot.scr</code>；<code>parameter.txt</code> 必须把该分区标为 <code>bootable</code>：<code>0x00100000@0x0000a000(hvisor_boot:bootable)</code>；</li>
+<li>U-Boot 编译期 <code>bootcmd</code> 是 Rockchip 默认的 <code>RKIMG_BOOTCOMMAND</code>：<code>boot_android ${devtype} ${devnum}; boot_fit; bootrkp; run distro_bootcmd;</code>。<code>distro_bootcmd</code> 通过 <code>part list mmc 0 -bootable</code> 扫描标记为 bootable 的分区，在 <code>hvisor_boot</code> 找到 <code>boot.scr</code> 后 <code>source</code> 执行（<code>boot.scr</code> 内即 §5.2 的加载命令）；</li>
+<li><code>CONFIG_BOOTDELAY=5</code>：串口打印 <code>Hit key to stop autoboot('CTRL+C'): 5</code>，5 秒内按键（Ctrl+C）进 U-Boot prompt，否则执行 <code>bootcmd</code>；</li>
+<li>本构建未启用持久化环境（<code>CONFIG_ENV_IS_NOWHERE=y</code>），每次启动都打印 <code>Using default environment</code>；若串口看到旧环境变量覆盖 <code>bootcmd</code>/<code>bootdelay</code>，<code>env default -a</code> 即可（不需要/不能 <code>saveenv</code>）；</li>
+<li>如果 GPT 里没有任何 bootable 分区（例如用不带 <code>:bootable</code> 的 <code>parameter.txt</code> 重建过 GPT），<code>distro_bootcmd</code> 只会尝试扫描分区 1（<code>security</code>，无文件系统），随后 <code>boot_android</code>/<code>boot_fit</code>/<code>bootrkp</code>/PXE 都失败并停在 <code>=&gt;</code> prompt，<strong>不会加载 <code>boot.scr</code></strong>。修复见 §7.7。</li>
 </ul>
 <h3 id="52">5.2 地址<a class="headerlink" href="#52" title="Permanent link">#</a></h3>
 <table>
@@ -1461,15 +1462,13 @@ bootm 0x500000 - 0x400000
 </code></pre>
 </li>
 <li>
-<p>编译期 <code>CONFIG_BOOTCOMMAND</code> 指向：</p>
-<pre><code class="language-text">ext4load mmc 0:5 0x43000000 boot.scr; source 0x43000000
-</code></pre>
+<p><strong>U-Boot 如何找到 <code>boot.scr</code></strong>：本 U-Boot 的默认 <code>bootcmd</code> 是 Rockchip 的 <code>RKIMG_BOOTCOMMAND</code>（<code>boot_android ...; boot_fit; bootrkp; run distro_bootcmd;</code>），其中 <code>distro_bootcmd</code> 用 <code>part list mmc 0 -bootable</code> 找可启动分区并在其根目录查找 <code>boot.scr</code>。因此 <code>parameter.txt</code> 必须把 <code>hvisor_boot</code> 标为 bootable：<code>0x00100000@0x0000a000(hvisor_boot:bootable)</code>（<code>inputs/parameter.txt</code> 已包含）；GPT 由 <code>update.img</code> 里的 <code>parameter.txt</code>（<code>UF</code>）或 <code>upgrade_tool DI -p parameter.txt</code> 生成。若 <code>hvisor_boot</code> 没有 bootable 标志，U-Boot 不会扫描第 5 分区，会停在 <code>=&gt;</code> prompt。</p>
 </li>
 <li>
-<p><code>CONFIG_BOOTDELAY=5</code>：5 秒内按键进 prompt，否则执行 <code>bootcmd</code>。</p>
+<p><code>CONFIG_BOOTDELAY=5</code>：串口打印 <code>Hit key to stop autoboot('CTRL+C'): 5</code>，5 秒内按键进 prompt，否则执行 <code>bootcmd</code>。</p>
 </li>
 <li>
-<p>若保存过旧环境，首次 <code>env default -a; saveenv</code> 或擦环境，否则旧 <code>bootcmd</code>/<code>bootdelay</code> 会覆盖编译期默认值。</p>
+<p>本构建未启用持久化环境（<code>CONFIG_ENV_IS_NOWHERE=y</code>），每次启动打印 <code>Using default environment</code>；若旧环境变量覆盖 <code>bootcmd</code>/<code>bootdelay</code>，<code>env default -a</code> 即可。</p>
 </li>
 </ul>
 <h3 id="67-linux-kernelzone0zone1">6.7 Linux kernel（zone0/zone1）<a class="headerlink" href="#67-linux-kernelzone0zone1" title="Permanent link">#</a></h3>
@@ -1549,7 +1548,7 @@ amp         Image/amp.img
 </tbody>
 </table>
 <blockquote>
-<p><strong>今天（只烧 update.img）走 §7.4；换 rootfs/Android/全盘重装走 §7.5。</strong> 两条路径都依赖 <code>deploy/parameter.txt</code> 的 LBA 与 <code>deploy/bootloader/MiniLoaderAll.bin</code>。</p>
+<p>两条路径都依赖 <code>deploy/parameter.txt</code> 的 LBA 与 <code>deploy/bootloader/MiniLoaderAll.bin</code>。<code>parameter.txt</code> 必须把 <code>hvisor_boot</code> 标为 <code>bootable</code>（<code>0x00100000@0x0000a000(hvisor_boot:bootable)</code>），U-Boot 的 <code>distro_bootcmd</code> 才会扫描它并加载 <code>boot.scr</code>（见 §5.1、§6.6）。</p>
 </blockquote>
 <h3 id="71">7.1 烧录制品与校验<a class="headerlink" href="#71" title="Permanent link">#</a></h3>
 <p><code>program/build/package.sh</code> 结束后的产物在 <code>~/data/haier/deploy/</code>：</p>
@@ -1687,6 +1686,7 @@ D=~/data/haier/deploy
 <p><strong>说明</strong>：</p>
 <ul>
 <li><code>update.img</code> 里只有启动链和 <code>parameter.txt</code>，<code>UF</code> 会更新 GPT 并重写上述 7 个分区；<code>zone0_rootfs</code>/<code>zone0_data</code>/<code>zone1_rootfs</code>/<code>zone1_data</code>/<code>zone2_android</code>/<code>zone2_data</code> 保持原样（新板或换内容需 §7.5）。</li>
+<li><code>update.img</code> 内 <code>parameter.txt</code> 的 <code>hvisor_boot</code> 带 <code>bootable</code> 标志（<code>(hvisor_boot:bootable)</code>），<code>UF</code> 重建 GPT 后会保留该标志，U-Boot 的 <code>distro_bootcmd</code> 才能扫描第 5 分区并加载 <code>boot.scr</code>；若日志停在 <code>=&gt;</code>、出现 <code>bootrkp</code> 报错，按 §7.7 检查。</li>
 <li>烧完先看 UART2 是否有 U-Boot/hvisor 输出（§7.6）；冷启动进 Maskrom 说明 loader 未生效/损坏，用 §7.1 校验后重烧。</li>
 </ul>
 <h3 id="75-direct-11-loader">7.5 direct 分区烧录（11 个分区 + loader）<a class="headerlink" href="#75-direct-11-loader" title="Permanent link">#</a></h3>
@@ -1765,7 +1765,7 @@ D=~/data/haier/deploy
 </tbody>
 </table>
 <ul>
-<li><code>--write-parameter</code>：在 Loader 模式下先执行 <code>upgrade_tool DI -p deploy/parameter.txt</code>（重建 GPT/parameter）；全新 eMMC 或 GPT 不匹配时必须先做（等价于先烧一次 <code>update.img</code> 或单独 <code>DI -p</code>）；</li>
+<li><code>--write-parameter</code>：在 Loader 模式下先执行 <code>upgrade_tool DI -p deploy/parameter.txt</code>（重建 GPT/parameter）；全新 eMMC 或 GPT 不匹配时必须先做（等价于先烧一次 <code>update.img</code> 或单独 <code>DI -p</code>）。<code>parameter.txt</code> 中 <code>(hvisor_boot:bootable)</code> 会写入 GPT 的 Legacy BIOS bootable 属性；</li>
 <li><code>--skip-loader</code>：不动 eMMC loader（eMMC 上已是好 loader 时）；</li>
 <li><code>--loader PATH</code>、<code>--allow-unknown-loader</code>：同 §7.4；</li>
 <li>日志写入 <code>deploy/flash-full-deploy-&lt;timestamp&gt;.log</code>。</li>
@@ -1832,7 +1832,7 @@ sync
 <h3 id="76-gpu-rebind">7.6 首次启动、验证与 GPU rebind<a class="headerlink" href="#76-gpu-rebind" title="Permanent link">#</a></h3>
 <ol>
 <li>
-<p>UART2 接好（1500000 8N1）并上电；U-Boot 打印 <code>Hit any key to stop autoboot: 5</code>，不按键则执行 <code>bootcmd</code> 读取 <code>hvisor_boot</code>（第 5 分区）的 <code>boot.scr</code>；</p>
+<p>UART2 接好（1500000 8N1）并上电；U-Boot 打印 <code>Hit key to stop autoboot('CTRL+C'): 5</code>，不按键则执行 <code>bootcmd</code>：<code>distro_bootcmd</code> 扫描 bootable 分区（<code>hvisor_boot</code>，第 5 分区）并加载其根目录的 <code>boot.scr</code>；</p>
 </li>
 <li>
 <p><code>boot.scr</code> 依次加载 <code>hvisor.bin@0x500000</code>、<code>sysoul_iron.dtb@0x400000</code>、<code>zone0.dtb@0x21000000</code>、<code>Image@0x21400000</code>、<code>zone0-initramfs.cpio.gz@0x24000000</code>，然后 <code>bootm 0x500000 - 0x400000</code>；后续地址见 §5.2；</p>
@@ -1859,7 +1859,7 @@ sync
 </ul>
 </li>
 <li>
-<p>若 U-Boot 停在 prompt 或没进 hvisor：<code>printenv bootcmd</code>/<code>bootdelay</code>，必要时 <code>env default -a; saveenv</code>；确认 <code>hvisor_boot</code> 是第 5 分区且 <code>boot.scr</code> 存在。</p>
+<p>若 U-Boot 停在 prompt 或没进 hvisor：<code>printenv bootcmd</code>/<code>bootdelay</code>，必要时 <code>env default -a</code>；确认 <code>hvisor_boot</code> 是第 5 分区、在 GPT 中 bootable（<code>part list mmc 0 -bootable devplist; printenv devplist</code> 应为 5），且 <code>boot.scr</code> 存在。</p>
 </li>
 </ol>
 <h3 id="77">7.7 烧录与启动故障对照<a class="headerlink" href="#77" title="Permanent link">#</a></h3>
@@ -1906,6 +1906,14 @@ sync
 <tr>
 <td>烧完 update.img 后分区表不对</td>
 <td>GPT 由 <code>parameter.txt</code> 决定；用 §7.5 <code>--write-parameter</code> 或 direct 全量重写</td>
+</tr>
+<tr>
+<td>U-Boot 打印 <code>boot_android</code>/<code>boot_fit</code>/<code>bootrkp</code>/PXE 失败后停在 <code>=&gt;</code>，未加载 <code>boot.scr</code></td>
+<td>GPT 中没有任何 bootable 分区：<code>hvisor_boot</code> 缺少 bootable 标志。确认 <code>parameter.txt</code> 为 <code>(hvisor_boot:bootable)</code>（<code>inputs/parameter.txt</code>），重烧 <code>update.img</code>（<code>UF</code> 会重建 GPT）；或在 root Linux 上执行 <code>sgdisk -A 5:set:2 /dev/mmcblk0</code></td>
+</tr>
+<tr>
+<td><code>printenv bootcmd</code> 是 <code>boot_android ... distro_bootcmd</code> 而不是 <code>boot.scr</code></td>
+<td>正常：本 U-Boot 就是靠 <code>distro_bootcmd</code> 扫描 bootable 分区找 <code>boot.scr</code>（见 §5.1）；检查 bootable 标志与 <code>hvisor_boot</code>/boot.scr</td>
 </tr>
 <tr>
 <td>Android 起来后黑屏/SurfaceFlinger 崩溃循环</td>
@@ -2255,15 +2263,16 @@ dmesg | grep -i rknpu
 </ul>
 <h3 id="134-u-boot">13.4 U-Boot 恢复<a class="headerlink" href="#134-u-boot" title="Permanent link">#</a></h3>
 <ul>
-<li>5 秒超时内进入 prompt；</li>
-<li>可从 hvisor_boot 备份或外部介质加载；</li>
-<li>旧环境变量可能覆盖 bootcmd/bootdelay，必要时 <code>env default -a; saveenv</code>。</li>
+<li>5 秒内（<code>Hit key to stop autoboot('CTRL+C'): 5</code>）按 Ctrl+C 进入 U-Boot prompt；</li>
+<li>可从 hvisor_boot 备份或外部介质加载；<code>boot.scr</code> 缺失时手动 <code>ext4load mmc 0:5 0x43000000 boot.scr; source 0x43000000</code> 可应急启动；</li>
+<li>本构建为 <code>CONFIG_ENV_IS_NOWHERE</code>（每次 <code>Using default environment</code>）；若旧环境变量覆盖 bootcmd/bootdelay，<code>env default -a</code> 即可；</li>
+<li>GPT 无 bootable 分区导致 <code>distro_bootcmd</code> 找不到 <code>boot.scr</code>：在 root Linux 上 <code>sgdisk -A 5:set:2 /dev/mmcblk0</code>，或用带 <code>(hvisor_boot:bootable)</code> 的 <code>parameter.txt</code> 重烧 <code>update.img</code>。</li>
 </ul>
 <h3 id="135-bootloader-loader-maskrom">13.5 Bootloader / 整板恢复（Loader 与 Maskrom）<a class="headerlink" href="#135-bootloader-loader-maskrom" title="Permanent link">#</a></h3>
 <ul>
 <li>板子起不来/冷启动进 Maskrom：用 <code>program/build/flash-update-img.sh</code>（自动处理 Loader/Maskrom 并校验 loader），或按 §7.4 手动 <code>DB</code> + <code>UF</code>；需要连 rootfs/Android 一起恢复时用 <code>flash-full-deploy.sh</code>（§7.5）。</li>
 <li>只换 eMMC loader：Loader 模式下 <code>upgrade_tool UL deploy/bootloader/MiniLoaderAll.bin</code>；Maskrom 下先 <code>DB</code> 再 <code>UL</code>。写入前必须确认 loader ≥ 400,000 B 且含 <code>ddr-v1.</code>（坏的 358,848 B loader 会让板子冷启动直接回 Maskrom）。</li>
-<li>U-Boot 环境覆盖导致不进 hvisor：5 秒内进 prompt 执行 <code>env default -a; saveenv</code>。</li>
+<li>U-Boot 进 prompt 但 <code>distro_bootcmd</code> 找不到 <code>boot.scr</code>：确认 <code>hvisor_boot</code> 在 GPT 中为 bootable（<code>parameter.txt</code> 的 <code>(hvisor_boot:bootable)</code>）；可用 <code>sgdisk -A 5:set:2</code> 或重烧 <code>update.img</code> 修复。</li>
 <li>更新前备份 <code>hvisor_boot</code> 到 <code>zone0_data/backup/</code>，失败时可用 dpkg/直刷回退。</li>
 </ul>
 <hr>
@@ -2294,7 +2303,7 @@ dmesg | grep -i rknpu
 </tr>
 <tr>
 <td>U-Boot 不进 hvisor</td>
-<td>boot.scr 路径、ext4 读取、bootcmd、环境变量</td>
+<td>boot.scr 路径、ext4 读取、<code>hvisor_boot</code> 是否 bootable（<code>distro_bootcmd</code> 只扫描 bootable 分区）、环境变量</td>
 </tr>
 <tr>
 <td>hvisor 启动后 zone0 挂起</td>
@@ -2468,7 +2477,7 @@ dmesg | grep -i rknpu
 <h3 id="163">16.3 部署检查清单<a class="headerlink" href="#163" title="Permanent link">#</a></h3>
 <ul>
 <li>[ ] eMMC GPT 分区与 §4 一致；</li>
-<li>[ ] <code>update.img</code> md5 与 SFI 8 个条目校验通过；loader ≥ 400,000 B 且含 <code>ddr-v1.</code>；</li>
+<li>[ ] <code>update.img</code> md5 与 SFI 8 个条目校验通过；loader ≥ 400,000 B 且含 <code>ddr-v1.</code>；<code>parameter.txt</code> 的 <code>hvisor_boot</code> 带 <code>:bootable</code>；</li>
 <li>[ ] 烧录后 UART2 从 U-Boot → hvisor → zone0 正常启动（冷启动不再回 Maskrom）；</li>
 <li>[ ] bootloader/hvisor_boot/amp 写入；</li>
 <li>[ ] zone0/zone1 rootfs ro + data；</li>
@@ -2620,16 +2629,17 @@ git submodule update --init --recursive
 <h3 id="179-bootscr-5">17.9 启动：boot.scr + 5 秒打断<a class="headerlink" href="#179-bootscr-5" title="Permanent link">#</a></h3>
 <ol>
 <li>串口接 UART2，1500000 8N1；上电。</li>
-<li>U-Boot 打印 <code>Hit any key to stop autoboot: 5</code>：
+<li>U-Boot 打印 <code>Hit key to stop autoboot('CTRL+C'): 5</code>：
 <ul>
-<li>需要维护：5 秒内按键进 prompt；</li>
-<li>不打断：执行 <code>bootcmd</code>，读取 <code>boot.scr</code>。</li>
+<li>需要维护：5 秒内按键（Ctrl+C）进 prompt；</li>
+<li>不打断：执行默认 <code>bootcmd</code>。</li>
 </ul>
 </li>
-<li>默认 <code>bootcmd</code>：</li>
+<li>默认 <code>bootcmd</code> 是 Rockchip 的 <code>RKIMG_BOOTCOMMAND</code>：</li>
 </ol>
-<pre><code class="language-text">ext4load mmc 0:5 0x43000000 boot.scr; source 0x43000000
+<pre><code class="language-text">boot_android ${devtype} ${devnum};boot_fit;bootrkp;run distro_bootcmd;
 </code></pre>
+<p>其中 <code>distro_bootcmd</code> 用 <code>part list mmc 0 -bootable</code> 找到 bootable 分区（<code>hvisor_boot</code>，第 5 分区），在其根目录查找 <code>boot.scr</code> 并 <code>source</code>（脚本被读到 <code>scriptaddr=0x00300000</code>）。这要求 <code>parameter.txt</code> 中 <code>hvisor_boot</code> 带 <code>:bootable</code>（<code>0x00100000@0x0000a000(hvisor_boot:bootable)</code>）。</p>
 <ol start="4">
 <li><code>boot.scr</code> 加载并执行（<code>hvisor_boot</code> 为 GPT 第 5 分区）：</li>
 </ol>
@@ -2644,9 +2654,9 @@ bootm 0x500000 - 0x400000
 <li>看到 hvisor 日志、zone0 内核启动、登录提示。</li>
 <li>若没进 hvisor：
 <ul>
-<li>确认 <code>hvisor_boot</code> 分区号、ext4/FAT 读取；</li>
-<li><code>printenv bootcmd</code>/<code>bootdelay</code>；</li>
-<li>旧环境变量用 <code>env default -a; saveenv</code> 清掉。</li>
+<li>确认 <code>hvisor_boot</code> 分区号、ext4 读取、GPT 中 <code>hvisor_boot</code> 是否 bootable（<code>part list mmc 0 -bootable devplist; printenv devplist</code> 应输出 5）；</li>
+<li><code>printenv bootcmd</code>/<code>bootdelay</code>；本 U-Boot 为 <code>CONFIG_ENV_IS_NOWHERE</code>（<code>Using default environment</code>），旧环境覆盖时 <code>env default -a</code>；</li>
+<li>手动应急：<code>ext4load mmc 0:5 0x43000000 boot.scr; source 0x43000000</code>。</li>
 </ul>
 </li>
 </ol>
@@ -2864,7 +2874,7 @@ dmesg | tail
 <h3 id="1713">17.13 一页验收清单<a class="headerlink" href="#1713" title="Permanent link">#</a></h3>
 <ul>
 <li>[ ] SDK/工具链版本固定；hvisor/hvisor-tool ABI 一致；</li>
-<li>[ ] <code>preflight.log</code> 0 failures；<code>update.img</code> md5/SFI 校验通过；loader 含 <code>ddr-v1.</code>；</li>
+<li>[ ] <code>preflight.log</code> 0 failures；<code>update.img</code> md5/SFI 校验通过；loader 含 <code>ddr-v1.</code>；<code>hvisor_boot</code> 在 GPT 中 bootable；</li>
 <li>[ ] hvisor.bin、boot.scr、DTB、Image、zone kernel/DTB 在 hvisor_boot；</li>
 <li>[ ] GPT 分区名/偏移与 §4.2 一致；hvisor_boot ext4 可读；</li>
 <li>[ ] amp 分区/U-Boot AMP/UART5 输出；</li>
