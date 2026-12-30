@@ -7,6 +7,7 @@
 #                                    super.img,parameter.txt,kernel,vendor/}
 #   rockdev/Image-sysoul_x3300/{dtbo,vbmeta,baseparameter,resource}.img
 #   out/host/linux-x86/bin/{mkbootimg,lpdump,simg2img}
+#   out/host/linux-x86/lib64/*.so required by lpdump and simg2img
 # Everything else (out/soong, symbols, obj, overlay, the rest of the host
 # toolchain, rockdev duplicates, ...) is removed; on a full build that is
 # ~121 GiB out of ~124 GiB.
@@ -44,6 +45,7 @@ A="$(cd "$ANDROID_OUT" && pwd -P)"
 AIMG="out/target/product/sysoul_x3300"
 ROCKDEV="rockdev/Image-sysoul_x3300"
 BIN="out/host/linux-x86/bin"
+LIB64="out/host/linux-x86/lib64"
 
 KEEP_FILES=(
     "$AIMG/boot.img"
@@ -59,6 +61,19 @@ KEEP_FILES=(
     "$BIN/mkbootimg"
     "$BIN/lpdump"
     "$BIN/simg2img"
+    # Runtime shared libraries of lpdump and simg2img (RUNPATH is
+    # $ORIGIN/../lib64).  mkbootimg only needs system libs.
+    "$LIB64/libbase.so"
+    "$LIB64/libc++.so"
+    "$LIB64/libcrypto-host.so"
+    "$LIB64/libcrypto_utils.so"
+    "$LIB64/libext4_utils.so"
+    "$LIB64/liblog.so"
+    "$LIB64/liblp.so"
+    "$LIB64/liblpdump.so"
+    "$LIB64/libprotobuf-cpp-full.so"
+    "$LIB64/libsparse-host.so"
+    "$LIB64/libz-host.so"
 )
 # Kept as a whole tree; preflight.py and update-android-zone2.sh read the
 # Android vendor init rc, permission and fstab files from it.
@@ -80,6 +95,14 @@ done
 grep -Eq '^[[:space:]]*import[[:space:]]+/vendor/etc/init/hw/init\.sysoul\.rc[[:space:]]*$' \
     "$A/$AIMG/vendor/etc/init/hw/init.rk30board.rc" || \
     die "vendor init.rk30board.rc does not import init.sysoul.rc (Android build predates the program update?)"
+
+# --- sanity: kept host tools must resolve their shared libraries ------------
+if command -v ldd >/dev/null 2>&1; then
+    for t in lpdump mkbootimg simg2img; do
+        missing="$(ldd "$A/$BIN/$t" 2>/dev/null | awk '/not found/ { print $1 }' | tr '\n' ' ')"
+        [ -z "$missing" ] || die "$t has unresolved shared libraries: $missing"
+    done
+fi
 
 # --- sanity: no mounted filesystem under android-out (overlay/merged, ...) --
 if awk -v a="$A" '$2 == a || index($2, a "/") == 1 { found=1 } END { exit !found }' /proc/mounts; then

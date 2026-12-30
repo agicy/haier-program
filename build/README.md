@@ -80,8 +80,10 @@ Android 编译产物 `android-out/` 全量约 124 GiB，其中大部分是增量
 保留项：`out/target/product/sysoul_x3300/` 下的 `boot.img`、`init_boot.img`、
 `vendor_boot.img`、`super.img`、`parameter.txt`、`kernel` 和 `vendor/` 暂存目录；
 `rockdev/Image-sysoul_x3300/` 的 `dtbo/vbmeta/baseparameter/resource.img`；
-`out/host/linux-x86/bin/` 的 `mkbootimg`、`lpdump`、`simg2img`。删除中间产物后
-`package.sh` 仍可运行，但再次编译 Android 将变成全量编译。
+`out/host/linux-x86/bin/` 的 `mkbootimg`、`lpdump`、`simg2img`，以及
+`out/host/linux-x86/lib64/` 中 `lpdump`/`simg2img` 运行所需的 11 个 `.so`
+（脚本会用 `ldd` 校验）。删除中间产物后 `package.sh` 仍可运行，但再次编译
+Android 将变成全量编译。
 
 SDK 以 host-side overlay 方式挂载：
 
