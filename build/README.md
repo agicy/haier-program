@@ -54,6 +54,18 @@ Rust 工具链也安装在镜像内（`nightly-2026-11-01`、`rust-src`、
 apply.sh。`run.sh` 和 `run-android.sh` 现在只编译，不再自动打包；打包统一
 运行 `package.sh`。
 
+所有阶段脚本（`extract-sdks.sh`、`fetch-inputs.sh`、`run.sh`、
+`run-android.sh`、`package.sh`）都用环境变量 `IMAGE` 指定构建镜像，默认
+`hvisor-builder:22.04`。本地镜像的名称或标签与默认值不一致时，`run-android.sh`
+会直接报 `missing hvisor-builder:22.04` 退出；其余脚本则会把镜像当成不存在，
+触发一次完整的 `docker build` 重新构建。建议编译前先用 `docker images` 确认
+本地镜像名，再 export 后运行：
+
+```bash
+docker images | grep hvisor-builder
+export IMAGE=<docker images 里的实际名称:标签>   # 例如 hvisor-builder:22.04
+```
+
 SDK 以 host-side overlay 方式挂载：
 
 ```text
