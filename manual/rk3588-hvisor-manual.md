@@ -458,6 +458,11 @@ head -n 1 preflight.log                    # 期望：PREFLIGHT: ... 0 failures
 
 - **upgrade_tool**：Linux SDK 自带 v2.44，位于 `~/data/haier/linux61_sdk/tools/linux/Linux_Upgrade_Tool/Linux_Upgrade_Tool/upgrade_tool`；脚本会自动探测（也可 `UPGRADE_TOOL=/path/to/upgrade_tool`）。
 - **USB OTG**：板卡接 USB OTG 烧录线到主机；`upgrade_tool LD` 应看到 `Vid=0x2207,Pid=0x350b` 以及 `Mode=Loader` 或 `Mode=Maskrom`。
+- **主机 USB 权限**：`upgrade_tool LD` 只读设备即可，但 `DB`/`UF`/`WL` 需要写权限；若 `LD` 能看到设备而 `DB`/`UF` 报 `Creating Comm Object failed!`，给 Rockchip USB 设备加 udev 规则（或 sudo 运行）：
+  ```bash
+  echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="2207", MODE="0666"' | sudo tee /etc/udev/rules.d/99-rockchip-usb.rules
+  sudo udevadm control --reload-rules && sudo udevadm trigger --action=change --subsystem-match=usb
+  ```
 - **串口**：UART2（CP2104）1500000 8N1 → 主机上通常为 `/dev/ttyUSB0`（或 `/dev/serial/by-id/usb-Silicon_Labs_CP2104_*`），例如 `picocom -b 1500000 /dev/ttyUSB0`。AMP 串口为 UART5 M0（另一路 1,500,000 8N1）。
 - **网络**：主机 `192.168.255.1/24`，zone0 `192.168.255.2`，zone1 `192.168.255.3`，zone2 `192.168.255.4`（见 §17.11）。
 - **断电/上电**：按现场方式（继电器/电源按钮）；`DB` 报 `check ddr`/`check usb` 时断电约 30 s 再上电重试。

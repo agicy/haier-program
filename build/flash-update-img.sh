@@ -155,6 +155,7 @@ case "$MODE" in
       echo "ERROR: DB failed." >&2
       echo "If the error mentions 'check ddr' or 'check usb': power off the board ~30s, power on again," >&2
       echo "and rerun this script." >&2
+      echo "If it mentions 'Creating Comm Object failed': grant USB access (udev rule MODE=0666 for VID 2207), see manual §7.2." >&2
       exit 1
     fi
     echo "DB ok; re-checking mode"

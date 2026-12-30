@@ -1635,6 +1635,10 @@ head -n 1 preflight.log                    # 期望：PREFLIGHT: ... 0 failures
 <ul>
 <li><strong>upgrade_tool</strong>：Linux SDK 自带 v2.44，位于 <code>~/data/haier/linux61_sdk/tools/linux/Linux_Upgrade_Tool/Linux_Upgrade_Tool/upgrade_tool</code>；脚本会自动探测（也可 <code>UPGRADE_TOOL=/path/to/upgrade_tool</code>）。</li>
 <li><strong>USB OTG</strong>：板卡接 USB OTG 烧录线到主机；<code>upgrade_tool LD</code> 应看到 <code>Vid=0x2207,Pid=0x350b</code> 以及 <code>Mode=Loader</code> 或 <code>Mode=Maskrom</code>。</li>
+<li><strong>主机 USB 权限</strong>：<code>upgrade_tool LD</code> 只读设备即可，但 <code>DB</code>/<code>UF</code>/<code>WL</code> 需要写权限；若 <code>LD</code> 能看到设备而 <code>DB</code>/<code>UF</code> 报 <code>Creating Comm Object failed!</code>，给 Rockchip USB 设备加 udev 规则（或 sudo 运行）：<pre><code class="language-bash">echo 'SUBSYSTEM==&quot;usb&quot;, ATTR{idVendor}==&quot;2207&quot;, MODE=&quot;0666&quot;' | sudo tee /etc/udev/rules.d/99-rockchip-usb.rules
+sudo udevadm control --reload-rules &amp;&amp; sudo udevadm trigger --action=change --subsystem-match=usb
+</code></pre>
+</li>
 <li><strong>串口</strong>：UART2（CP2104）1500000 8N1 → 主机上通常为 <code>/dev/ttyUSB0</code>（或 <code>/dev/serial/by-id/usb-Silicon_Labs_CP2104_*</code>），例如 <code>picocom -b 1500000 /dev/ttyUSB0</code>。AMP 串口为 UART5 M0（另一路 1,500,000 8N1）。</li>
 <li><strong>网络</strong>：主机 <code>192.168.255.1/24</code>，zone0 <code>192.168.255.2</code>，zone1 <code>192.168.255.3</code>，zone2 <code>192.168.255.4</code>（见 §17.11）。</li>
 <li><strong>断电/上电</strong>：按现场方式（继电器/电源按钮）；<code>DB</code> 报 <code>check ddr</code>/<code>check usb</code> 时断电约 30 s 再上电重试。</li>
