@@ -32,6 +32,10 @@ program/
     ├── fetch-inputs-in-container.sh   # 容器内解包 prebuilt-inputs.zip/准备输入
     ├── make-disk-images.sh            # 从零创建 data 盘与 zone2 嵌套 GPT
     ├── make-*.sh                      # 其余子步骤脚本
+    ├── prune-android-out.sh           # 裁剪 android-out（默认 dry-run）
+    ├── flash-update-img.sh            # 烧 deploy/update.img（Loader/Maskrom 自动处理）
+    ├── flash-full-deploy.sh           # direct 烧录 11 个分区 + loader
+    ├── rebind-gpu.sh                  # zone2 Android GPU 首次 probe 失败绕过
     └── network/                       # zone0/zone1/zone2 网络脚本
 ```
 
@@ -77,11 +81,29 @@ program/build/run-android.sh
 program/build/package.sh
 ```
 
+## 烧录速查
+
+```bash
+# 只烧 update.img（最小整包：loader + GPT + trust/uboot/misc + hvisor_boot + amp）
+program/build/flash-update-img.sh --dry-run
+program/build/flash-update-img.sh
+
+# direct 全量分区（11 个分区 + loader）
+program/build/flash-full-deploy.sh --dry-run
+program/build/flash-full-deploy.sh      # 全新 eMMC / GPT 不匹配时加 --write-parameter
+
+# zone2 Android GPU 首次 probe 失败绕过
+program/build/rebind-gpu.sh
+```
+
+完整流程（Loader/Maskrom 模式、制品与 loader 校验、update.img vs direct、故障对照）见手册 §7；`update.img` md5 与分区 LBA 以 `deploy/` 下产物为准。
+
 
 ## 说明
 
 - 本目录是整理后的副本，原始计划/手册仍保留在 `~/workspace/`；
 - `~/workspace/program` 是指向本目录的符号链接；
 - 手册 Markdown 的图片使用相对路径 `rk3588-hvisor-manual-assets/...`，请保持手册和 assets 目录同级；
+- 手册 HTML 由 Markdown 生成：`python3 -m pip install markdown-it-py && python3 manual/render-manual-html.py`；
 - 大输入/预编译产物见 `inputs.md`；不要把 original SDK 或 Debian base 镜像复制进本仓库；
 - 不要在此目录写入密钥、密码、序列号或现场凭据。

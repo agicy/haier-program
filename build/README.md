@@ -85,6 +85,22 @@ Android 编译产物 `android-out/` 全量约 124 GiB，其中大部分是增量
 （脚本会用 `ldd` 校验）。删除中间产物后 `package.sh` 仍可运行，但再次编译
 Android 将变成全量编译。
 
+## 烧录
+
+主机侧烧录脚本（完整流程见手册 §7）：
+
+- `flash-update-img.sh`：烧 `deploy/update.img`（loader + parameter/GPT +
+  trust/uboot/misc + hvisor_boot + amp）；Loader 模式直接 `UF`，Maskrom 先
+  `DB` 好 loader 再 `UF`；`--dry-run` 只校验并打印命令。
+- `flash-full-deploy.sh`：direct 烧录 11 个分区（`WL <LBA> <image>`）+ `UL`
+  loader；支持 `--write-parameter`（全新 eMMC/GPT 不匹配时先写
+  `parameter.txt`）、`--skip-loader`、`--verify-checksums`。
+- `rebind-gpu.sh`：zone2 Android GPU 首次 probe 失败时，SSH 到 zone0 向 zone2
+  console（`/dev/pts/1`）注入 rebind 命令并验证。
+- 两个 flash 脚本都会校验 `MiniLoaderAll.bin`：必须 ≥ 400,000 B 且含
+  `ddr-v1.`（rkbin DDR init）；2026-12-29 的 358,848 B 坏 loader
+  （md5 `db001f9a...`）会被拒绝。GPT 偏移以 `deploy/parameter.txt` 为准。
+
 SDK 以 host-side overlay 方式挂载：
 
 ```text

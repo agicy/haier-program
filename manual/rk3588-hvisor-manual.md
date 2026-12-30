@@ -77,9 +77,9 @@
 | hvisor | `luanlai/haier` @ `e92d73ae`（base `origin/dev` `b9988e31`；MAX_ZONE 16 / MAX_DEVS 128 / magic 7） |
 | hvisor-tool | 与 hvisor 匹配的 monorepo 分支，ABI 必须一致 |
 | U-Boot | SDK 2017.09；`CONFIG_AMP`/`CONFIG_ROCKCHIP_AMP`；`CONFIG_BOOTDELAY=5` |
-| zone0/zone1 | Debian 12，rootfs ro + full-root overlay |
+| zone0/zone1 | Debian 12，rootfs ro + full-root overlay；Linux 6.1.118 |
 | Android | Android 14（SDK 34 / GKI；zone2 kernel 6.1.99；non-A/B） |
-| AMP | RT-Thread `rk3588-mcu`；`amp.img` 109,056 B |
+| AMP | RT-Thread `rk3588-mcu`；`amp.img` 112,128 B |
 | AI | MiniCPM4-0.5B W8A8；RKLLM 1.3.0；rknpu 0.9.8 |
 | Web | Python 3.11 + Flask + gunicorn；静态前端，无 Node 运行时 |
 
@@ -219,26 +219,30 @@ U-Boot (eMMC)
 
 | 项 | 地址 |
 |---|---:|
-| board DTB | `0x00400000` |
+| board DTB（`sysoul_iron.dtb`） | `0x00400000` |
 | hvisor.bin | `0x00500000` |
-| zone0 DTB | `0x20000000` |
-| zone0 kernel | `0x20400000` |
+| zone0 DTB（`zone0.dtb`） | `0x21000000` |
+| zone0 kernel（`Image`） | `0x21400000` |
+| zone0 initramfs（`zone0-initramfs.cpio.gz`） | `0x24000000` |
+| zone1 initramfs（hvisor-tool 加载） | `0x34000000` |
+| zone2 vendor/init ramdisk（hvisor-tool 加载） | `0x5b000000`（vendor 在前，init 在 512B 对齐之后） |
 | AMP 固件 | `0x07b00000` |
 | AMP RPmsg 预留 | `0x07c00000–0x08100000` |
 
 ![图 5-1 启动链与内存地址：U-Boot → hvisor → zone0 → hvisor-tool → zone1/zone2](rk3588-hvisor-manual-assets/boot-memory.svg)
 
 - `bootm 0x500000 - 0x400000` 把 board DTB 交给 hvisor；
-- zone0 DTB/kernel 必须在 `0x20000000/0x20400000`；
+- zone0 DTB/kernel/initramfs 必须在 `0x21000000/0x21400000/0x24000000`；
 - AMP 固件和 RPmsg 区域必须从 Linux/hvisor 内存中保留。
 
-启动命令示例：
+启动命令示例（当前 `out/boot/boot.cmd`，`hvisor_boot` 为 GPT 第 5 分区）：
 
 ```text
-ext4load mmc 0:<hvisor_boot_part> 0x500000 hvisor.bin
-ext4load mmc 0:<hvisor_boot_part> 0x400000 board.dtb
-ext4load mmc 0:<hvisor_boot_part> 0x20000000 zone0.dtb
-ext4load mmc 0:<hvisor_boot_part> 0x20400000 Image
+ext4load mmc 0:5 0x500000 hvisor.bin
+ext4load mmc 0:5 0x400000 sysoul_iron.dtb
+ext4load mmc 0:5 0x21000000 zone0.dtb
+ext4load mmc 0:5 0x21400000 Image
+ext4load mmc 0:5 0x24000000 zone0-initramfs.cpio.gz
 bootm 0x500000 - 0x400000
 ```
 
@@ -285,9 +289,9 @@ make -C hvisor-tool all ARCH=arm64 LOG=LOG_INFO \
 ~/data/haier/program/build/make-amp.sh
 ```
 
-需要 `arm-none-eabi` GCC（默认 `~/data/haier/toolchains/arm-none-eabi`，可用 `ARM_NONE_EABI` 指定）和 `scons`（`python3 -m pip install --user scons`）。
+由 `hvisor-builder:22.04` 镜像内置的 `arm-none-eabi` GCC 与 `scons` 编译（`run.sh` 在容器内调用 `make-amp.sh`）；宿主机不需要安装工具链。
 
-产物：`out/final/Image/amp.img`（约 109,056 B）。未签名；若板端强制 FIT 签名，需要 SDK 的 key/sign_tool。
+产物：`out/final/Image/amp.img`（当前 112,128 B，uImage FIT，load 0x07b00000）。未签名；若板端强制 FIT 签名，需要 SDK 的 key/sign_tool。
 
 ### 6.4 MiniCPM4 模型
 
@@ -309,29 +313,34 @@ make -C hvisor-tool all ARCH=arm64 LOG=LOG_INFO \
 
 ```bash
 cd <SDK>/u-boot
-make rk3588_defconfig
-# 合并 AMP 配置（或手动打开 CONFIG_AMP / CONFIG_ROCKCHIP_AMP）
+make sysoul_x3300_defconfig
+# 合并 AMP 配置（rk-amp.config，由 build-in-container.sh 追加并 olddefconfig）
 scripts/kconfig/merge_config.sh .config configs/rk-amp.config
-# 确认：CONFIG_BOOTDELAY=5；CONFIG_CMD_EXT4 或 CONFIG_CMD_FAT；CONFIG_AMP / CONFIG_ROCKCHIP_AMP
+# 确认：CONFIG_BOOTDELAY=5；CONFIG_CMD_EXT4；CONFIG_AMP / CONFIG_ROCKCHIP_AMP
 make -j$(nproc)
+COMPRESSION=gzip make u-boot.itb
 ```
 
-- `uboot.img` 来自 U-Boot 构建；`trust.img` 由编译阶段用 SDK/rkbin 的 `trust_merger` 生成；`MiniLoaderAll.bin` 由 U-Boot SPL（保留 SDK/rkbin 的 DDR/usbplug）+ `boot_merger` 生成（`build-in-container.sh`）；`misc.img` 用 SDK/rkbin 对应产物。
-- `boot.cmd`：
+- `uboot.img` 是 4 MiB 双份 U-Boot FIT（`u-boot.itb` 写 0 和 2 MiB 偏移）；`trust.img` 由 `trust_merger` 用 SDK/rkbin 的 BL31/OP-TEE 生成；`misc.img` 为 4 MiB 清零 BCB。
+- **U-Boot DTS**：`u-boot/arch/arm/dts/rk3588-sysoul_x3300.dts` 的 `chosen { u-boot,spl-boot-order = &sdhci, &spi_nand, &spi_nor; }` 让 SPL 只从 eMMC 启动、不探测已禁用的 TF 卡槽（TF 卡槽与 UART5 M0 共用 GPIO4_D4/D5）。改后需重编 SPL 与 U-Boot。
+- **MiniLoaderAll.bin**：由 rkbin DDR init + USB plug + 本树 U-Boot SPL 经 `scripts/spl.sh`/`boot_merger` 生成（`build-in-container.sh`）。**不要传 `--tpl`**：本树 `tpl/u-boot-tpl.bin` 只是约 1 KiB 的 tiny TPL，`spl.sh` 会用它替换 rkbin FlashData 的 DDR init，生成无法拉起 DRAM 的 loader（358,848 B，2026-12-29 的故障版本）。正确的 loader 必须 ≥ 400,000 B 且包含 `ddr-v1.`（当前 510,400 B），`preflight.py` 与烧录脚本都会校验。
+- `boot.cmd`（`hvisor_boot` 为 GPT 第 5 分区）：
+
   ```text
-  ext4load mmc 0:<hvisor_boot_part> 0x500000 hvisor.bin
-  ext4load mmc 0:<hvisor_boot_part> 0x400000 board.dtb
-  ext4load mmc 0:<hvisor_boot_part> 0x20000000 zone0.dtb
-  ext4load mmc 0:<hvisor_boot_part> 0x20400000 Image
+  ext4load mmc 0:5 0x500000 hvisor.bin
+  ext4load mmc 0:5 0x400000 sysoul_iron.dtb
+  ext4load mmc 0:5 0x21000000 zone0.dtb
+  ext4load mmc 0:5 0x21400000 Image
+  ext4load mmc 0:5 0x24000000 zone0-initramfs.cpio.gz
   bootm 0x500000 - 0x400000
   ```
-- 生成 `boot.scr`：
+- 生成 `boot.scr`（必须用本树 `tools/mkimage`）：
   ```bash
   mkimage -A arm64 -T script -C none -n "hvisor boot" -d boot.cmd boot.scr
   ```
 - 编译期 `CONFIG_BOOTCOMMAND` 指向：
   ```text
-  ext4load mmc 0:<hvisor_boot_part> 0x43000000 boot.scr; source 0x43000000
+  ext4load mmc 0:5 0x43000000 boot.scr; source 0x43000000
   ```
 - `CONFIG_BOOTDELAY=5`：5 秒内按键进 prompt，否则执行 `bootcmd`。
 - 若保存过旧环境，首次 `env default -a; saveenv` 或擦环境，否则旧 `bootcmd`/`bootdelay` 会覆盖编译期默认值。
@@ -340,7 +349,7 @@ make -j$(nproc)
 
 ```bash
 cd <SDK>/kernel-6.1
-make ARCH=arm64 rockchip_linux_defconfig
+make ARCH=arm64 sysoul_x3300_defconfig
 # 确认：
 # CONFIG_ARM_SCMI_PROTOCOL=y
 # CONFIG_ARM_SCMI_TRANSPORT_VIRTIO=y
@@ -378,31 +387,258 @@ lunch sysoul_x3300-userdebug
 
 ### 6.10 update.img 与分区镜像
 
-- `update.img` 可由 Rockchip `Linux_Pack_Firmware`/`mkupdate.sh` 按 `package-file` 打包；
-- 当前完整布局超过 4GiB 时，`update.img` 容易失败；建议：
-  - `update.img` 只放 bootloader + hvisor_boot + amp（体积小）；
-  - rootfs/data/Android 系统盘/userdata 按分区直刷；
-- 分区直刷可用 `upgrade_tool`/`rkdeveloptool`/Linux `dd`，以 `by-partlabel` 或 `parameter` 偏移为准；
-- 完整命令见 §17。
+- `update.img` 由 `make-deploy.sh` 用 Rockchip `rkImageMaker -RK3588 MiniLoaderAll.bin update.tmp.img update.img` 打包；`package-file` 只含最小启动链（8 个条目）：
+  ```text
+  bootloader  MiniLoaderAll.bin
+  parameter   parameter.txt
+  trust       Image/trust.img
+  uboot       Image/uboot.img
+  misc        Image/misc.img
+  hvisor_boot hvisor_boot.ext4
+  amp         Image/amp.img
+  ```
+- 当前 `update.img` 为 550,595,146 B（525.1 MiB）；**不含**六个大直刷盘（`zone0/zone1 rootfs+data`、`zone2_android`、`zone2_data`，逻辑大小约 60 GiB）。
+- 分区直刷用 `program/build/flash-full-deploy.sh`（`upgrade_tool WL <LBA> <img>` + `UL` loader），或在运行中的 root Linux 用 `dd` 按 `by-partlabel` 写入；LBA 以 `parameter.txt` 为准。
+- 两种烧录方式的完整流程、Loader/Maskrom 处理、校验和故障对照见 §7。
 
 ---
 
 ## 7. 烧写与首次部署
 
-> 以下命令均为示例，设备名必须按现场 `lsblk`/`by-partlabel` 替换。
+本章是烧录与首次上电的完整流程，分为 **update.img**（最小整包，只更新启动链）和 **direct**（11 个分区全量烧录）两条路径，以及 Loader/Maskrom 模式处理、首次启动验证和 Android GPU rebind 绕过。三个烧录辅助脚本都在 `program/build/`：
 
-1. 在 eMMC 上创建 GPT 和分区（见 §4.2）。
-2. 写入 bootloader：loader/security/uboot/trust/misc。
-3. 格式化 `hvisor_boot` 为 ext4，写入 hvisor/DTB/Image/boot.scr。
-4. 写入 `amp.img` 到 `amp` 分区起始。
-5. 写入 `zone0_rootfs`/`zone1_rootfs`（ro ext4/erofs）。
-6. 格式化 `zone0_data`/`zone1_data` 为 ext4。
-7. 写入 `zone2_android` 系统盘（嵌套 GPT，无 userdata）。
-8. 在 `zone2_data` 创建 GPT + userdata 分区，首次由 Android 格式化。
-9. 启动 U-Boot，确认 5 秒后自动进入 hvisor。
-10. 在 zone0 挂载/检查 `hvisor_boot`，启动 hvisor-tool，再启动 zone1/zone2。
+| 脚本 | 用途 |
+|---|---|
+| `flash-update-img.sh` | 烧 `deploy/update.img`（loader + GPT + trust/uboot/misc + hvisor_boot + amp）；Loader 直接 `UF`，Maskrom 先 `DB` 好 loader |
+| `flash-full-deploy.sh` | direct 烧录：`WL` 11 个分区 + `UL` loader；支持 `--write-parameter`、`--skip-loader`、`--verify-checksums` |
+| `rebind-gpu.sh` | zone2 Android GPU 首次 probe 失败时的临时绕过（SSH 到 zone0 向 zone2 console 注入 rebind） |
 
-> 不把 `update.img` 当成唯一部署方式：整体镜像可能超过 4GiB，且 Android raw 盘较大；建议按分区直接刷写，保留可恢复路径。
+> **今天（只烧 update.img）走 §7.4；换 rootfs/Android/全盘重装走 §7.5。** 两条路径都依赖 `deploy/parameter.txt` 的 LBA 与 `deploy/bootloader/MiniLoaderAll.bin`。
+
+### 7.1 烧录制品与校验
+
+`program/build/package.sh` 结束后的产物在 `~/data/haier/deploy/`：
+
+```text
+deploy/
+├── update.img / update.img.md5       # 最小整包（RKFW，8 个 entry）
+├── MiniLoaderAll.bin                 # 与 bootloader/MiniLoaderAll.bin 相同
+├── bootloader/{MiniLoaderAll.bin,trust.img,uboot.img,misc.img}
+├── boot/{hvisor_boot.ext4,amp.img}
+├── direct/{zone0_rootfs.img,zone0_data.img,zone1_rootfs.img,zone1_data.img,zone2_android.img,zone2_data.img}
+├── checksums.sha256 / direct-checksums.sha256 / checksums.all.sha256
+├── direct-sizes.txt / package-file / parameter.txt
+├── preflight.log
+└── flash-*.log                       # 每次烧录的日志（脚本生成）
+```
+
+校验命令：
+
+```bash
+cd ~/data/haier/deploy
+md5sum -c update.img.md5                   # 快（525 MiB）
+sha256sum -c checksums.all.sha256          # 慢（直刷盘 ~60 GiB），可选
+head -n 1 preflight.log                    # 期望：PREFLIGHT: ... 0 failures
+```
+
+`update.img` 的 8 个条目（`upgrade_tool SFI update.img`）：
+
+| EntryNo | 文件 | 目标 | 大小 |
+|---:|---|---|---:|
+| 0 | `package-file` | — | 251 |
+| 1 | `MiniLoaderAll.bin` | eMMC loader | 510,400 |
+| 2 | `parameter.txt` | `parameter`（GPT） | 605 |
+| 3 | `trust.img` | `trust` | 4 MiB |
+| 4 | `uboot.img` | `uboot` | 4 MiB |
+| 5 | `misc.img` | `misc` | 4 MiB |
+| 6 | `hvisor_boot.ext4` | `hvisor_boot` | 512 MiB |
+| 7 | `amp.img` | `amp` | 112,128 |
+
+**Loader 关键点**：`MiniLoaderAll.bin` 必须包含 rkbin DDR init firmware（大小 ≥ 400,000 B，且包含字符串 `ddr-v1.`）。2026-12-29 的旧 loader（358,848 B，md5 `db001f9a4f71b0cfb32b501892940630`）错误地用了 `--tpl`，丢掉 DDR init firmware，`UL` 写入后冷启动会直接落回 Maskrom、UART2 无输出。当前 loader（510,400 B，md5 `e2e0458f02a72255632814ea32067c7a`）已修复；`preflight.py`、`flash-update-img.sh`、`flash-full-deploy.sh` 都会校验并拒绝该坏 md5 或缺少 DDR init 的 loader（`--allow-unknown-loader` 仅用于跳过非坏 md5 的 DDR init 检查，慎用）。
+
+### 7.2 工具与连接
+
+- **upgrade_tool**：Linux SDK 自带 v2.44，位于 `~/data/haier/linux61_sdk/tools/linux/Linux_Upgrade_Tool/Linux_Upgrade_Tool/upgrade_tool`；脚本会自动探测（也可 `UPGRADE_TOOL=/path/to/upgrade_tool`）。
+- **USB OTG**：板卡接 USB OTG 烧录线到主机；`upgrade_tool LD` 应看到 `Vid=0x2207,Pid=0x350b` 以及 `Mode=Loader` 或 `Mode=Maskrom`。
+- **串口**：UART2（CP2104）1500000 8N1 → 主机上通常为 `/dev/ttyUSB0`（或 `/dev/serial/by-id/usb-Silicon_Labs_CP2104_*`），例如 `picocom -b 1500000 /dev/ttyUSB0`。AMP 串口为 UART5 M0（另一路 1,500,000 8N1）。
+- **网络**：主机 `192.168.255.1/24`，zone0 `192.168.255.2`，zone1 `192.168.255.3`，zone2 `192.168.255.4`（见 §17.11）。
+- **断电/上电**：按现场方式（继电器/电源按钮）；`DB` 报 `check ddr`/`check usb` 时断电约 30 s 再上电重试。
+- **主机依赖**：`picocom`（串口）、`sshpass`（`rebind-gpu.sh` 用），`upgrade_tool` 来自 SDK，不需要额外安装。
+
+### 7.3 进入 Loader / Maskrom 模式
+
+`upgrade_tool LD` 输出示例：
+
+```text
+List of rockusb connected(1)
+DevNo=1	Vid=0x2207,Pid=0x350b,LocationID=19	Mode=Loader	SerialNo=
+```
+
+- **Loader 模式（推荐）**：板子已正常启动到 root Linux 时，在 UART2 的 zone0 root shell 执行 `reboot loader`，等几秒后 `LD` 显示 `Mode=Loader`。
+- **Maskrom 模式（BootROM）**：loader 损坏或起不来时自动落到 BootROM Maskrom，`LD` 显示 `Mode=Maskrom`。此时必须先 `DB` 下载好的 loader 到 RAM，再 `UF`/`WL`；`flash-update-img.sh`/`flash-full-deploy.sh` 会自动做这一步。
+- **经验**：
+  - `DB` 报 `check usb` / `check ddr`：断电约 30 s 再上电，重试；
+  - `UL` 报 `Test Device`（处于 DB/USB-MSC 状态）：断电上电回到 BootROM Maskrom（`LD` 显示 `Mode=Maskrom`）后再 `UL`，或重新运行 `flash-update-img.sh`；
+  - `RD` 失败/超时常见（`UF`/`UL` 已把板子复位），不影响；
+  - 任何情况下都不要用坏的 358,848 B loader 做 `DB`/`UL`。
+
+### 7.4 update.img 烧录（最小整包，只更新启动链）
+
+**写入**：eMMC loader + `parameter.txt`（GPT）+ `trust` + `uboot` + `misc` + `hvisor_boot` + `amp`。**不写**六个直刷盘（`zone0/zone1 rootfs+data`、`zone2_android`、`zone2_data`）。
+
+**脚本（推荐）**：
+
+```bash
+cd ~/data/haier/program/build
+./flash-update-img.sh --dry-run     # 校验 md5/SFI/loader 并打印命令，不碰板子
+./flash-update-img.sh               # 实际烧录
+```
+
+脚本行为：
+
+1. 校验 `update.img.md5`、loader（拒绝坏 loader，要求 `ddr-v1.`）和 `SFI` 的 8 个 entry；
+2. `upgrade_tool LD`：`Mode=Loader` → 直接 `UF`；`Mode=Maskrom` → `upgrade_tool DB deploy/bootloader/MiniLoaderAll.bin`，再 `UF`；
+3. `upgrade_tool UF deploy/update.img`；
+4. `upgrade_tool RD` 复位（`UF` 自动复位时 `RD` 失败属正常）；
+5. 日志写入 `deploy/flash-update-img-<timestamp>.log`。
+
+常用参数：`--dry-run`、`--image PATH`、`--loader PATH`、`--allow-unknown-loader`、`--no-md5`、`--no-reset`。
+
+**手动等价步骤**：
+
+```bash
+TOOL=~/data/haier/linux61_sdk/tools/linux/Linux_Upgrade_Tool/Linux_Upgrade_Tool/upgrade_tool
+D=~/data/haier/deploy
+"$TOOL" LD
+# 若 Mode=Maskrom：先把好 loader 下载到 RAM
+"$TOOL" DB "$D/bootloader/MiniLoaderAll.bin"
+"$TOOL" LD                # 期望 Mode=Loader
+"$TOOL" UF "$D/update.img"
+"$TOOL" RD
+```
+
+**说明**：
+
+- `update.img` 里只有启动链和 `parameter.txt`，`UF` 会更新 GPT 并重写上述 7 个分区；`zone0_rootfs`/`zone0_data`/`zone1_rootfs`/`zone1_data`/`zone2_android`/`zone2_data` 保持原样（新板或换内容需 §7.5）。
+- 烧完先看 UART2 是否有 U-Boot/hvisor 输出（§7.6）；冷启动进 Maskrom 说明 loader 未生效/损坏，用 §7.1 校验后重烧。
+
+### 7.5 direct 分区烧录（11 个分区 + loader）
+
+**脚本（推荐）**：
+
+```bash
+cd ~/data/haier/program/build
+./flash-full-deploy.sh --dry-run              # 打印步骤，不碰板子
+./flash-full-deploy.sh                        # Loader: 直接 WL；Maskrom: 先 DB 再 WL
+./flash-full-deploy.sh --verify-checksums     # 先校验 sha256（~60 GiB，慢）
+./flash-full-deploy.sh --write-parameter      # 全新 eMMC / GPT 不匹配时先写 parameter
+```
+
+脚本按 `parameter.txt` 的 LBA 依次 `WL` 11 个分区，最后 `UL` loader 写入 eMMC，再 `RD`：
+
+| 分区 | LBA（512B 扇区） | 镜像 |
+|---|---|---|
+| uboot | `0x4000` | `bootloader/uboot.img` |
+| trust | `0x6000` | `bootloader/trust.img` |
+| misc | `0x8000` | `bootloader/misc.img` |
+| hvisor_boot | `0xa000` | `boot/hvisor_boot.ext4` |
+| amp | `0x10a000` | `boot/amp.img` |
+| zone0_rootfs | `0x112000` | `direct/zone0_rootfs.img` |
+| zone0_data | `0x1112000` | `direct/zone0_data.img` |
+| zone1_rootfs | `0x2112000` | `direct/zone1_rootfs.img` |
+| zone1_data | `0x3912000` | `direct/zone1_data.img` |
+| zone2_android | `0x5912000` | `direct/zone2_android.img` |
+| zone2_data | `0x6912000` | `direct/zone2_data.img` |
+
+- `--write-parameter`：在 Loader 模式下先执行 `upgrade_tool DI -p deploy/parameter.txt`（重建 GPT/parameter）；全新 eMMC 或 GPT 不匹配时必须先做（等价于先烧一次 `update.img` 或单独 `DI -p`）；
+- `--skip-loader`：不动 eMMC loader（eMMC 上已是好 loader 时）；
+- `--loader PATH`、`--allow-unknown-loader`：同 §7.4；
+- 日志写入 `deploy/flash-full-deploy-<timestamp>.log`。
+
+**手动等价步骤**：
+
+```bash
+TOOL=~/data/haier/linux61_sdk/tools/linux/Linux_Upgrade_Tool/Linux_Upgrade_Tool/upgrade_tool
+D=~/data/haier/deploy
+"$TOOL" LD
+# Mode=Maskrom:  "$TOOL" DB "$D/bootloader/MiniLoaderAll.bin"
+# 全新 GPT:      "$TOOL" DI -p "$D/parameter.txt"
+$TOOL WL 0x4000    $D/bootloader/uboot.img
+$TOOL WL 0x6000    $D/bootloader/trust.img
+$TOOL WL 0x8000    $D/bootloader/misc.img
+$TOOL WL 0xa000    $D/boot/hvisor_boot.ext4
+$TOOL WL 0x10a000  $D/boot/amp.img
+$TOOL WL 0x112000  $D/direct/zone0_rootfs.img
+$TOOL WL 0x1112000 $D/direct/zone0_data.img
+$TOOL WL 0x2112000 $D/direct/zone1_rootfs.img
+$TOOL WL 0x3912000 $D/direct/zone1_data.img
+$TOOL WL 0x5912000 $D/direct/zone2_android.img
+$TOOL WL 0x6912000 $D/direct/zone2_data.img
+$TOOL UL $D/bootloader/MiniLoaderAll.bin
+$TOOL RD
+```
+
+**从运行中的 root Linux 写分区（可选，主机无 USB OTG 时）**：
+
+```bash
+cd ~/data/haier/deploy/direct
+# 设备名按 lsblk 替换；用 by-partlabel 最稳
+sudo dd if=zone0_rootfs.img   of=/dev/disk/by-partlabel/zone0_rootfs   bs=4M conv=fsync
+sudo dd if=zone0_data.img     of=/dev/disk/by-partlabel/zone0_data     bs=4M conv=fsync
+sudo dd if=zone1_rootfs.img   of=/dev/disk/by-partlabel/zone1_rootfs   bs=4M conv=fsync
+sudo dd if=zone1_data.img     of=/dev/disk/by-partlabel/zone1_data     bs=4M conv=fsync
+sudo dd if=zone2_android.img  of=/dev/disk/by-partlabel/zone2_android  bs=4M conv=fsync
+sudo dd if=zone2_data.img     of=/dev/disk/by-partlabel/zone2_data     bs=4M conv=fsync
+sync
+```
+
+- `zone2_data` 是空 GPT + userdata 分区，首次由 Android 格式化，host 侧不要预格式化；
+- 单独恢复 bootloader 用 `deploy/bootloader/` 下 4 个镜像（loader/trust/uboot/misc）；
+- 烧完执行 `sgdisk -p`/`lsblk -f` 检查 GPT 与文件系统。
+
+**选型**：
+
+| 场景 | 用法 |
+|---|---|
+| 只更新 bootloader / GPT / hvisor_boot / amp（日常迭代） | §7.4 `flash-update-img.sh`（525 MiB，快） |
+| 首次整板装机 / 换 rootfs / 换 Android / 换 userdata | 先 §7.4（写 GPT+loader）再 §7.5（或 `flash-full-deploy.sh --write-parameter`） |
+| 只换 zone2 Android 系统盘 | §7.5 的 `zone2_android` 单分区（或整跑 direct） |
+
+### 7.6 首次启动、验证与 GPU rebind
+
+1. UART2 接好（1500000 8N1）并上电；U-Boot 打印 `Hit any key to stop autoboot: 5`，不按键则执行 `bootcmd` 读取 `hvisor_boot`（第 5 分区）的 `boot.scr`；
+2. `boot.scr` 依次加载 `hvisor.bin@0x500000`、`sysoul_iron.dtb@0x400000`、`zone0.dtb@0x21000000`、`Image@0x21400000`、`zone0-initramfs.cpio.gz@0x24000000`，然后 `bootm 0x500000 - 0x400000`；后续地址见 §5.2；
+3. 看到 hvisor 日志、zone0 Linux 启动；systemd 服务依次拉起 `hvisor-virtio` → `hvisor-dclk` → `hvisor-zones` → `zone0-dhcp`，zone1/zone2 自动启动；
+4. 网络验证（主机 192.168.255.1）：`ping 192.168.255.2/3/4`；`curl -s http://192.168.255.3:8080/api/status`；
+5. Android 验证：`/var/log/hvisor/zone2-console.log`（在 zone0 上），等 `sys.boot_completed=1`；
+6. **Android GPU 首次 probe 失败（已知问题）**：若 zone2 日志出现 `Failed to soft-reset GPU` / `probe of fb000000.gpu failed`、SurfaceFlinger 崩溃循环、`sys.boot_completed` 为空，在主机运行：
+
+   ```bash
+   cd ~/data/haier/program/build
+   ./rebind-gpu.sh                       # 默认 firefly@192.168.255.2；可用 ROOTLINUX_HOST/ROOTLINUX_PASS 覆盖
+   ```
+
+   脚本 SSH 到 zone0，向 `/dev/pts/1`（zone2 console）注入 `su 0 sh -c 'echo fb000000.gpu > /sys/bus/platform/drivers/mali/bind'`，并检查 `Probed as mali0` 与 host `pm_genpd_summary` 的 `gpu on/active`。**每次冷启动需要做一次**，直到构建侧修复首次 probe。
+
+   - 若 zone0 尚未配管理 IP，在 UART2 root shell 执行 `ip link set br0 up; ip addr replace 192.168.255.2/24 dev br0`；
+   - `rebind-gpu.sh` 需要主机有 `sshpass`；
+   - 也可手动在 zone2 console 用 `su 0 sh -c 'echo fb000000.gpu > /sys/bus/platform/drivers/mali/bind'` 注入（命令与 `rebind-gpu.sh` 相同）；
+7. 若 U-Boot 停在 prompt 或没进 hvisor：`printenv bootcmd`/`bootdelay`，必要时 `env default -a; saveenv`；确认 `hvisor_boot` 是第 5 分区且 `boot.scr` 存在。
+
+### 7.7 烧录与启动故障对照
+
+| 现象 | 原因/处理 |
+|---|---|
+| `upgrade_tool LD` 看不到设备 | 检查 USB OTG 线/口、板子供电；`lsusb` 应有 `2207:350b`；必要时 sudo |
+| `LD` 显示 `Mode=Maskrom` | 先 `DB` 好 loader（`flash-update-img.sh` 自动做），或板子 loader 损坏只能走 Maskrom |
+| `DB` 报 `check ddr` / `check usb` | 断电约 30 s 再上电重试 |
+| `UL` 报 `Test Device` | 断电上电回 BootROM Maskrom 后重试，或重跑 `flash-update-img.sh` |
+| `RD` 失败/超时 | 常见：`UF`/`UL` 已复位板子，不影响 |
+| 冷启动直接进 Maskrom、UART2 无输出 | loader 无 DDR init（坏 loader）；用含 `ddr-v1.` 的 loader 重烧（§7.4） |
+| 串口乱码/无输出 | 波特率 1500000 8N1，接 UART2（不是 UART5 AMP 口） |
+| 烧完 update.img 后 rootfs/Android 还是旧内容 | 正常：update.img 只含启动链；大分区用 §7.5 direct 或 dd |
+| 烧完 update.img 后分区表不对 | GPT 由 `parameter.txt` 决定；用 §7.5 `--write-parameter` 或 direct 全量重写 |
+| Android 起来后黑屏/SurfaceFlinger 崩溃循环 | GPU 首次 probe 失败；运行 `rebind-gpu.sh`（§7.6） |
 
 ---
 
@@ -637,16 +873,27 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 - 可从 hvisor_boot 备份或外部介质加载；
 - 旧环境变量可能覆盖 bootcmd/bootdelay，必要时 `env default -a; saveenv`。
 
+### 13.5 Bootloader / 整板恢复（Loader 与 Maskrom）
+
+- 板子起不来/冷启动进 Maskrom：用 `program/build/flash-update-img.sh`（自动处理 Loader/Maskrom 并校验 loader），或按 §7.4 手动 `DB` + `UF`；需要连 rootfs/Android 一起恢复时用 `flash-full-deploy.sh`（§7.5）。
+- 只换 eMMC loader：Loader 模式下 `upgrade_tool UL deploy/bootloader/MiniLoaderAll.bin`；Maskrom 下先 `DB` 再 `UL`。写入前必须确认 loader ≥ 400,000 B 且含 `ddr-v1.`（坏的 358,848 B loader 会让板子冷启动直接回 Maskrom）。
+- U-Boot 环境覆盖导致不进 hvisor：5 秒内进 prompt 执行 `env default -a; saveenv`。
+- 更新前备份 `hvisor_boot` 到 `zone0_data/backup/`，失败时可用 dpkg/直刷回退。
+
 ---
 
 ## 14. 故障排查
 
 | 现象 | 优先检查 |
 |---|---|
+| `upgrade_tool LD` 看不到设备 | USB OTG 线/口、供电；`lsusb` 应有 `2207:350b` |
+| 烧录后冷启动进 Maskrom、UART2 无输出 | loader 缺 DDR init（`ddr-v1.`）；用 510,400 B 好 loader 重烧（§7.4） |
+| 烧录 `DB` 报 `check ddr`/`check usb` | 断电约 30 s 再上电重试 |
+| 烧录 `UL` 报 `Test Device` | 断电上电回 BootROM Maskrom 后重试 |
 | U-Boot 不进 hvisor | boot.scr 路径、ext4 读取、bootcmd、环境变量 |
-| hvisor 启动后 zone0 挂起 | kernel/DTB 地址、hvisor_boot 文件、串口 |
+| hvisor 启动后 zone0 挂起 | kernel/DTB/initramfs 地址（0x21000000/0x21400000/0x24000000）、hvisor_boot 文件、串口 |
 | zone1 起不来 | hvisor-tool、内存/CPU、virtio/SCMI、kernel/DTB |
-| Android 起不来 | vda/vdb、嵌套 GPT、boot_devices、super、SELinux |
+| Android 起不来 / SurfaceFlinger 崩溃循环 | 先看是否 GPU 首次 probe 失败（`Failed to soft-reset GPU`）；运行 `rebind-gpu.sh`（§7.6） |
 | Android 挂载 /data 失败 | fstab `/dev/block/vdb1`、SELinux 标签、userdata GPT、vold/checkpoint |
 | AMP 无 UART | CONFIG_AMP、amp 分区、UART5 1.5M、GPIO4_D4/D5 |
 | `/api/chat` 503 | `RKLLM_MODEL_PATH`、模型文件、`librkllmrt.so`、模型版本 |
@@ -659,6 +906,9 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 
 | 项 | 状态 |
 |---|---|
+| MiniLoaderAll | 必须含 rkbin DDR init（`ddr-v1.`，≥ 400,000 B）；2026-12-29 的 358,848 B 坏 loader 已废弃 |
+| zone2 GPU 首次 probe | 冷启动可能失败导致 SurfaceFlinger 崩溃循环；用 `program/build/rebind-gpu.sh` 临时绕过（§7.6） |
+| zone2 wakelock 服务 | 新 vendor `init.rk30board.rc` 已 import `init.sysoul.rc`；若仍被 SELinux 拒绝，可在 zone2 console 用 `su 0` 手动设置旋转/亮度/wake_lock |
 | Android 14 / GKI 镜像 | 当前系统使用；GKI split boot、non-A/B、preflight 通过 |
 | Android guest | 当前系统可用 |
 | Android userdata 独立盘 | 当前系统使用；fstab/SELinux/FBE |
@@ -689,6 +939,10 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 | hvisor_boot.ext4 | `hvisor_boot/` 目录 + `mkfs.ext4 -d` |
 | update.img | `deploy/update.img`（`make-deploy.sh`） |
 | amp.img | `out/final/Image/amp.img` |
+| flash-update-img.sh | `program/build/flash-update-img.sh`（烧 update.img，§7.4） |
+| flash-full-deploy.sh | `program/build/flash-full-deploy.sh`（direct 分区烧录，§7.5） |
+| rebind-gpu.sh | `program/build/rebind-gpu.sh`（zone2 GPU 首次 probe 失败绕过，§7.6） |
+| prune-android-out.sh | `program/build/prune-android-out.sh`（裁剪 android-out 中间产物） |
 | MiniCPM4 | `zone1_data/models/MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm` |
 | Web | `rkllm-web/public/` |
 | 手册 | `rk3588-hvisor-manual.md` |
@@ -696,6 +950,8 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 ### 16.3 部署检查清单
 
 - [ ] eMMC GPT 分区与 §4 一致；
+- [ ] `update.img` md5 与 SFI 8 个条目校验通过；loader ≥ 400,000 B 且含 `ddr-v1.`；
+- [ ] 烧录后 UART2 从 U-Boot → hvisor → zone0 正常启动（冷启动不再回 Maskrom）；
 - [ ] bootloader/hvisor_boot/amp 写入；
 - [ ] zone0/zone1 rootfs ro + data；
 - [ ] zone2 系统盘 nested GPT（无 userdata）；
@@ -703,6 +959,7 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 - [ ] fstab `/dev/block/vdb1`、SELinux 标签、recovery fstab；
 - [ ] hvisor-tool zone2 两个 blk；
 - [ ] AMP U-Boot 配置与 UART5；
+- [ ] zone2 GPU 首次 probe 失败时执行 `rebind-gpu.sh`，`sys.boot_completed=1`；
 - [ ] `/api/status` 与真实 tok/s；
 - [ ] 升级/回滚路径演练。
 
@@ -710,7 +967,7 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 
 ## 17. 端到端操作流程
 
-> 这一章把 §1–§16 串成“照着做”的顺序。命令中的 `<SDK>`、`<ANDROID_SDK>`、`<hvisor_boot_part>`、IP 和分区名都要按现场替换。所有示例都不包含真实密钥、密码、序列号。
+> 这一章把 §1–§16 串成“照着做”的顺序。命令中的 `<SDK>`、`<ANDROID_SDK>`、IP 和分区名都要按现场替换（当前 `boot.scr` 使用 `hvisor_boot`=GPT 第 5 分区）。所有示例都不包含真实密钥、密码、序列号。
 
 ### 17.1 准备主机、目录与 `sdk_origin`
 
@@ -720,7 +977,7 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 
 ```bash
 sudo apt install -y git docker.io fuse-overlayfs \
-  picocom minicom android-tools-adb android-tools-fastboot
+  picocom minicom sshpass android-tools-adb android-tools-fastboot
 ```
 
 **目录布局**（与 `program/build/*.sh` 的默认路径一致；可用 `HAIER`/`SDK`/`ANDROID_SDK`/`SDK_ORIGIN`/`OUT`/`ANDROID_OUT`/`ARCHIVE`/`IMAGE` 覆盖）：
@@ -808,6 +1065,8 @@ cd ~/data/haier
   - `out/final/Image/`：`trust.img`、`MiniLoaderAll.bin`、`amp.img`（分别由 `trust_merger`、U-Boot SPL（保留 SDK/rkbin 的 DDR/usbplug）+ `boot_merger`、SDK RT-Thread `scons` 生成）；
   - `out/model/`、`out/network/`。
 
+`MiniLoaderAll.bin` 必须包含 rkbin DDR init firmware（≥ 400,000 B 且含 `ddr-v1.`，当前 510,400 B）；构建脚本不再传 `--tpl`，`preflight.py` 会校验，坏的 358,848 B 版本会在烧录时被拒绝。
+
 `run.sh` 只负责编译，不打包；打包统一由 `package.sh` 完成。
 
 ### 17.6 编译 Android 14 GKI
@@ -851,6 +1110,8 @@ deploy/
 └── preflight.log
 ```
 
+烧录脚本在 `program/build/`：`flash-update-img.sh`（烧 update.img，§7.4）、`flash-full-deploy.sh`（direct 分区烧录，§7.5）、`rebind-gpu.sh`（Android GPU 首次 probe 失败绕过，§7.6）。磁盘紧张时用 `program/build/prune-android-out.sh` 裁剪 `android-out/`（默认 dry-run，`--apply` 才删除；保留 `package.sh`/`preflight.py` 必需的最小集）。
+
 检查：
 
 ```bash
@@ -862,41 +1123,27 @@ tail -n 60 ~/data/haier/deploy/preflight.log
 
 ### 17.8 烧写
 
-可烧录文件由 `package.sh` 生成在 `~/data/haier/deploy/`。
+完整的烧录流程（制品校验、Loader/Maskrom 模式、update.img 与 direct 两条路径、故障对照）见 **§7**。速查：
 
-**整包 / 最小 update.img**（bootloader + hvisor_boot + amp）：
-
-```bash
-cd ~/data/haier/deploy
-upgrade_tool ld                 # 列出设备
-upgrade_tool uf update.img      # 烧写最小 update.img
-```
-
-或进 loader/Maskrom 后按分区写入：
+**只烧 update.img（最小整包：loader + GPT + trust/uboot/misc + hvisor_boot + amp）**：
 
 ```bash
-upgrade_tool db bootloader/MiniLoaderAll.bin
-upgrade_tool di -p parameter.txt
+cd ~/data/haier/program/build
+./flash-update-img.sh --dry-run     # 校验 md5/SFI/loader，打印命令
+./flash-update-img.sh               # Loader 直接 UF；Maskrom 先 DB loader 再 UF
 ```
 
-**其余分区直刷**（`deploy/direct/`）：
+手动等价（Maskrom 先 `DB` 好 loader）见 §7.4。
+
+**direct 全量分区（11 个分区 + loader）**：
 
 ```bash
-cd ~/data/haier/deploy/direct
-# 以 by-partlabel 为例；设备名按 lsblk 替换
-sudo dd if=zone0_rootfs.img of=/dev/disk/by-partlabel/zone0_rootfs bs=4M conv=fsync
-sudo dd if=zone0_data.img   of=/dev/disk/by-partlabel/zone0_data   bs=4M conv=fsync
-sudo dd if=zone1_rootfs.img of=/dev/disk/by-partlabel/zone1_rootfs bs=4M conv=fsync
-sudo dd if=zone1_data.img   of=/dev/disk/by-partlabel/zone1_data   bs=4M conv=fsync
-sudo dd if=zone2_android.img of=/dev/disk/by-partlabel/zone2_android bs=4M conv=fsync
-sudo dd if=zone2_data.img    of=/dev/disk/by-partlabel/zone2_data    bs=4M conv=fsync
-sync
+cd ~/data/haier/program/build
+./flash-full-deploy.sh --dry-run
+./flash-full-deploy.sh                # 全新 eMMC/GPT 不匹配时加 --write-parameter
 ```
 
-- 也可用 `upgrade_tool wl <start_sector> <image>` 或 `rkdeveloptool wl`；
-- 烧完执行 `sgdisk -p`/`lsblk -f` 检查 GPT 和文件系统；
-- `zone2_data` 首次由 Android 格式化，host 侧不要预格式化；
-- 需要单独恢复 bootloader 时使用 `deploy/bootloader/` 下的 `MiniLoaderAll.bin`、`trust.img`、`uboot.img`。
+手动 `WL`/`UL` 列表见 §7.5；也可在 root Linux 内按 `by-partlabel` 用 `dd` 写六个大盘。**不要**用坏 loader（358,848 B）烧录；脚本会拒绝它。烧完执行冷启动并看 UART2 日志（§7.6、§17.9）。
 
 ### 17.9 启动：boot.scr + 5 秒打断
 
@@ -907,16 +1154,17 @@ sync
 3. 默认 `bootcmd`：
 
 ```text
-ext4load mmc 0:<hvisor_boot_part> 0x43000000 boot.scr; source 0x43000000
+ext4load mmc 0:5 0x43000000 boot.scr; source 0x43000000
 ```
 
-4. `boot.scr` 加载并执行：
+4. `boot.scr` 加载并执行（`hvisor_boot` 为 GPT 第 5 分区）：
 
 ```text
-ext4load mmc 0:<hvisor_boot_part> 0x500000 hvisor.bin
-ext4load mmc 0:<hvisor_boot_part> 0x400000 board.dtb
-ext4load mmc 0:<hvisor_boot_part> 0x20000000 zone0.dtb
-ext4load mmc 0:<hvisor_boot_part> 0x20400000 Image
+ext4load mmc 0:5 0x500000 hvisor.bin
+ext4load mmc 0:5 0x400000 sysoul_iron.dtb
+ext4load mmc 0:5 0x21000000 zone0.dtb
+ext4load mmc 0:5 0x21400000 Image
+ext4load mmc 0:5 0x24000000 zone0-initramfs.cpio.gz
 bootm 0x500000 - 0x400000
 ```
 
@@ -955,7 +1203,8 @@ nohup ./hvisor virtio start ./configs/zones-npu-android.json \
 - `zones-npu-android.json` 是 virtio 后端设备/内存配置；`zone1-linux-npu.json` 和 `zone2-android.json` 是各自 zone 配置；
 - `virtio start` 必须先于 `zone start`；
 - 控制台日志由 `wait-virtio-ready.sh` 导出到 `/var/log/hvisor/zone1-console.log` 和 `/var/log/hvisor/zone2-console.log`；
-- 停 zone：`/opt/hvisor/hvisor zone shutdown -id 2`、`/opt/hvisor/hvisor zone shutdown -id 1`。
+- 停 zone：`/opt/hvisor/hvisor zone shutdown -id 2`、`/opt/hvisor/hvisor zone shutdown -id 1`；
+- zone2 启动后若 SurfaceFlinger 崩溃循环、`sys.boot_completed` 为空，多半是 GPU 首次 probe 失败：在主机执行 `program/build/rebind-gpu.sh`（§7.6）。
 
 ### 17.11 三个 zone 的网络配置
 
@@ -1068,6 +1317,7 @@ systemctl stop rkllm-web
 ### 17.13 一页验收清单
 
 - [ ] SDK/工具链版本固定；hvisor/hvisor-tool ABI 一致；
+- [ ] `preflight.log` 0 failures；`update.img` md5/SFI 校验通过；loader 含 `ddr-v1.`；
 - [ ] hvisor.bin、boot.scr、DTB、Image、zone kernel/DTB 在 hvisor_boot；
 - [ ] GPT 分区名/偏移与 §4.2 一致；hvisor_boot ext4 可读；
 - [ ] amp 分区/U-Boot AMP/UART5 输出；
@@ -1077,6 +1327,7 @@ systemctl stop rkllm-web
 - [ ] `hvisor virtio start` 先于 `hvisor zone start`；
 - [ ] zone1 SCMI dmesg 正常、NPU 可用；
 - [ ] br0/tap0/tap1、三 zone ping；
+- [ ] zone2 GPU 首次 probe 失败时 `rebind-gpu.sh` 后 `sys.boot_completed=1`；
 - [ ] `/api/status` ready、`/api/chat` 流式、tok/s 实测；
 - [ ] 回滚：hvisor_boot 备份、rootfs 旧版本、userdata 备份。
 

@@ -243,32 +243,37 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
     <div class="side-version">Android 14 · GKI</div>
     <nav class="toc"><div class="toc">
 <ul>
-<li><a href="#1">1. 概述</a><ul>
+<li><a href="#1">1. 概述</a>
+<ul>
 <li><a href="#11">1.1 目标</a></li>
 <li><a href="#12">1.2 读者</a></li>
 <li><a href="#13">1.3 术语</a></li>
 </ul>
 </li>
-<li><a href="#2">2. 版本与硬件</a><ul>
+<li><a href="#2">2. 版本与硬件</a>
+<ul>
 <li><a href="#21">2.1 硬件</a></li>
 <li><a href="#22">2.2 软件基线</a></li>
 </ul>
 </li>
 <li><a href="#3">3. 总体架构</a></li>
-<li><a href="#4">4. 分区方案</a><ul>
+<li><a href="#4">4. 分区方案</a>
+<ul>
 <li><a href="#41">4.1 三个系统盘 + 三个数据盘</a></li>
 <li><a href="#42-host-gpt">4.2 Host GPT</a></li>
 <li><a href="#43-zone2_android-8gib-gpt">4.3 zone2_android 系统盘（8GiB，嵌套 GPT）</a></li>
 <li><a href="#44-zone2_data8gib">4.4 zone2_data（8GiB）</a></li>
 </ul>
 </li>
-<li><a href="#5">5. 启动链</a><ul>
+<li><a href="#5">5. 启动链</a>
+<ul>
 <li><a href="#51-u-boot">5.1 U-Boot</a></li>
 <li><a href="#52">5.2 地址</a></li>
 <li><a href="#53-amp">5.3 AMP</a></li>
 </ul>
 </li>
-<li><a href="#6">6. 编译与产物</a><ul>
+<li><a href="#6">6. 编译与产物</a>
+<ul>
 <li><a href="#61-hvisor">6.1 hvisor</a></li>
 <li><a href="#62-hvisor-tool">6.2 hvisor-tool</a></li>
 <li><a href="#63-amp">6.3 AMP</a></li>
@@ -276,19 +281,31 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 <li><a href="#65-rootfs">6.5 rootfs</a></li>
 <li><a href="#66-u-boot-bootscr">6.6 U-Boot 与 boot.scr</a></li>
 <li><a href="#67-linux-kernelzone0zone1">6.7 Linux kernel（zone0/zone1）</a></li>
-<li><a href="#68-android-guest-android-14">6.8 Android guest（Android 14 / GKI）</a></li>
+<li><a href="#68-android-guestandroid-14-gki">6.8 Android guest（Android 14 / GKI）</a></li>
 <li><a href="#69">6.9 前端</a></li>
 <li><a href="#610-updateimg">6.10 update.img 与分区镜像</a></li>
 </ul>
 </li>
-<li><a href="#7">7. 烧写与首次部署</a></li>
+<li><a href="#7">7. 烧写与首次部署</a>
+<ul>
+<li><a href="#71">7.1 烧录制品与校验</a></li>
+<li><a href="#72">7.2 工具与连接</a></li>
+<li><a href="#73-loader-maskrom">7.3 进入 Loader / Maskrom 模式</a></li>
+<li><a href="#74-updateimg">7.4 update.img 烧录（最小整包，只更新启动链）</a></li>
+<li><a href="#75-direct-11-loader">7.5 direct 分区烧录（11 个分区 + loader）</a></li>
+<li><a href="#76-gpu-rebind">7.6 首次启动、验证与 GPU rebind</a></li>
+<li><a href="#77">7.7 烧录与启动故障对照</a></li>
+</ul>
+</li>
 <li><a href="#8-zone0-linux">8. zone0：根 Linux</a></li>
-<li><a href="#9-zone1ai-linux">9. zone1：AI Linux</a><ul>
+<li><a href="#9-zone1ai-linux">9. zone1：AI Linux</a>
+<ul>
 <li><a href="#91">9.1 推理服务</a></li>
 <li><a href="#92-virtio-scmi">9.2 VirtIO-SCMI 配置</a></li>
 </ul>
 </li>
-<li><a href="#10-zone2android-guest">10. zone2：Android guest</a><ul>
+<li><a href="#10-zone2android-guest">10. zone2：Android guest</a>
+<ul>
 <li><a href="#101">10.1 系统盘</a></li>
 <li><a href="#102-userdata">10.2 userdata</a></li>
 <li><a href="#103-android-14">10.3 Android 14</a></li>
@@ -296,29 +313,33 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 </li>
 <li><a href="#11-rt-thread-amp">11. RT-Thread AMP</a></li>
 <li><a href="#12-web-api">12. Web 与 API</a></li>
-<li><a href="#13_1">13. 升级、回滚与恢复</a><ul>
+<li><a href="#13_1">13. 升级、回滚与恢复</a>
+<ul>
 <li><a href="#131-hvisor_boot">13.1 hvisor_boot</a></li>
 <li><a href="#132-rootfs">13.2 rootfs</a></li>
 <li><a href="#133-android">13.3 Android</a></li>
 <li><a href="#134-u-boot">13.4 U-Boot 恢复</a></li>
+<li><a href="#135-bootloader-loader-maskrom">13.5 Bootloader / 整板恢复（Loader 与 Maskrom）</a></li>
 </ul>
 </li>
 <li><a href="#14">14. 故障排查</a></li>
 <li><a href="#15">15. 已知限制</a></li>
-<li><a href="#16">16. 附录</a><ul>
+<li><a href="#16">16. 附录</a>
+<ul>
 <li><a href="#161">16.1 分区名</a></li>
 <li><a href="#162">16.2 关键路径</a></li>
 <li><a href="#163">16.3 部署检查清单</a></li>
 </ul>
 </li>
-<li><a href="#17">17. 端到端操作流程</a><ul>
-<li><a href="#171-sdk-origin">17.1 准备主机、目录与 sdk_origin</a></li>
-<li><a href="#172-hvisor-clone">17.2 克隆 hvisor（luanlai/haier 分支）</a></li>
-<li><a href="#173-extract-sdks">17.3 解压 SDK 并刷入板级文件</a></li>
-<li><a href="#174-fetch-inputs">17.4 准备预编译输入</a></li>
-<li><a href="#175-run-linux">17.5 编译 Linux / hvisor / U-Boot / DTB / AMP</a></li>
-<li><a href="#176-run-android">17.6 编译 Android 14 GKI</a></li>
-<li><a href="#177-package">17.7 打包并检查烧录文件</a></li>
+<li><a href="#17">17. 端到端操作流程</a>
+<ul>
+<li><a href="#171-sdk_origin">17.1 准备主机、目录与 sdk_origin</a></li>
+<li><a href="#172-hvisorluanlaihaier">17.2 克隆 hvisor（luanlai/haier 分支）</a></li>
+<li><a href="#173-sdk">17.3 解压 SDK 并刷入板级文件</a></li>
+<li><a href="#174">17.4 准备预编译输入</a></li>
+<li><a href="#175-linux-hvisor-u-boot-dtb-amp">17.5 编译 Linux / hvisor / U-Boot / DTB / AMP</a></li>
+<li><a href="#176-android-14-gki">17.6 编译 Android 14 GKI</a></li>
+<li><a href="#177">17.7 打包并检查烧录文件</a></li>
 <li><a href="#178">17.8 烧写</a></li>
 <li><a href="#179-bootscr-5">17.9 启动：boot.scr + 5 秒打断</a></li>
 <li><a href="#1710-root-linux-zone">17.10 root Linux 内启动两个 zone</a></li>
@@ -328,8 +349,7 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 </ul>
 </li>
 </ul>
-</div>
-</nav>
+</div></nav>
     <div class="side-note">本手册按当前系统整理：zone0 Linux、zone1 AI Linux、zone2 Android 14、RT-Thread AMP。</div>
   </aside>
   <main class="content">
@@ -410,7 +430,7 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 </tr>
 </tbody>
 </table>
-<hr />
+<hr>
 <h2 id="2">2. 版本与硬件<a class="headerlink" href="#2" title="Permanent link">#</a></h2>
 <h3 id="21">2.1 硬件<a class="headerlink" href="#21" title="Permanent link">#</a></h3>
 <ul>
@@ -446,7 +466,7 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 </tr>
 <tr>
 <td>zone0/zone1</td>
-<td>Debian 12，rootfs ro + full-root overlay</td>
+<td>Debian 12，rootfs ro + full-root overlay；Linux 6.1.118</td>
 </tr>
 <tr>
 <td>Android</td>
@@ -454,7 +474,7 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 </tr>
 <tr>
 <td>AMP</td>
-<td>RT-Thread <code>rk3588-mcu</code>；<code>amp.img</code> 109,056 B</td>
+<td>RT-Thread <code>rk3588-mcu</code>；<code>amp.img</code> 112,128 B</td>
 </tr>
 <tr>
 <td>AI</td>
@@ -469,7 +489,7 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 <blockquote>
 <p>hvisor/hvisor-tool 使用 <code>luanlai/haier</code> 的固定 commit；分支会移动，构建前按 <code>program/inputs.md</code> 的 pin 更新。</p>
 </blockquote>
-<hr />
+<hr>
 <h2 id="3">3. 总体架构<a class="headerlink" href="#3" title="Permanent link">#</a></h2>
 <pre><code class="language-text">U-Boot (eMMC)
   └─ hvisor.bin + board DTB
@@ -642,42 +662,42 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 <blockquote>
 <p>RAM 的最终值以 hvisor zone 配置和板卡实际内存为准；上表 CPU 分配是当前方案，现场可按负载调整。</p>
 </blockquote>
-<hr />
+<hr>
 <h2 id="4">4. 分区方案<a class="headerlink" href="#4" title="Permanent link">#</a></h2>
 <h3 id="41">4.1 三个系统盘 + 三个数据盘<a class="headerlink" href="#41" title="Permanent link">#</a></h3>
 <table>
 <thead>
 <tr>
 <th>zone</th>
-<th style="text-align: right;">系统盘</th>
-<th style="text-align: right;">数据盘</th>
+<th style="text-align:right">系统盘</th>
+<th style="text-align:right">数据盘</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>zone0 Linux</td>
-<td style="text-align: right;">zone0_rootfs 8GiB</td>
-<td style="text-align: right;">zone0_data 8GiB</td>
+<td style="text-align:right">zone0_rootfs 8GiB</td>
+<td style="text-align:right">zone0_data 8GiB</td>
 </tr>
 <tr>
 <td>zone1 Linux</td>
-<td style="text-align: right;">zone1_rootfs 12GiB</td>
-<td style="text-align: right;">zone1_data 16GiB</td>
+<td style="text-align:right">zone1_rootfs 12GiB</td>
+<td style="text-align:right">zone1_data 16GiB</td>
 </tr>
 <tr>
 <td>zone2 Android</td>
-<td style="text-align: right;">zone2_android 8GiB（嵌套 GPT，无 userdata）</td>
-<td style="text-align: right;">zone2_data 8GiB（GPT userdata）</td>
+<td style="text-align:right">zone2_android 8GiB（嵌套 GPT，无 userdata）</td>
+<td style="text-align:right">zone2_data 8GiB（GPT userdata）</td>
 </tr>
 <tr>
 <td>公共</td>
-<td style="text-align: right;">hvisor_boot 512MiB + amp 16MiB + bootloader 20MiB</td>
-<td style="text-align: right;">—</td>
+<td style="text-align:right">hvisor_boot 512MiB + amp 16MiB + bootloader 20MiB</td>
+<td style="text-align:right">—</td>
 </tr>
 <tr>
 <td>spare</td>
-<td style="text-align: right;">58.7GiB 不分配</td>
-<td style="text-align: right;">—</td>
+<td style="text-align:right">58.7GiB 不分配</td>
+<td style="text-align:right">—</td>
 </tr>
 </tbody>
 </table>
@@ -688,9 +708,9 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 <tr>
 <th>#</th>
 <th>分区</th>
-<th style="text-align: right;">起始 (MiB)</th>
-<th style="text-align: right;">结束 (MiB)</th>
-<th style="text-align: right;">大小</th>
+<th style="text-align:right">起始 (MiB)</th>
+<th style="text-align:right">结束 (MiB)</th>
+<th style="text-align:right">大小</th>
 <th>内容</th>
 </tr>
 </thead>
@@ -698,113 +718,113 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 <tr>
 <td>0</td>
 <td>loader 裸区</td>
-<td style="text-align: right;">0</td>
-<td style="text-align: right;">4</td>
-<td style="text-align: right;">4 MiB</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">4 MiB</td>
 <td>Rockchip loader</td>
 </tr>
 <tr>
 <td>1</td>
 <td>security</td>
-<td style="text-align: right;">4</td>
-<td style="text-align: right;">8</td>
-<td style="text-align: right;">4 MiB</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">8</td>
+<td style="text-align:right">4 MiB</td>
 <td>安全启动/密钥，可选</td>
 </tr>
 <tr>
 <td>2</td>
 <td>uboot</td>
-<td style="text-align: right;">8</td>
-<td style="text-align: right;">12</td>
-<td style="text-align: right;">4 MiB</td>
+<td style="text-align:right">8</td>
+<td style="text-align:right">12</td>
+<td style="text-align:right">4 MiB</td>
 <td>U-Boot（<code>CONFIG_AMP</code>/<code>CONFIG_ROCKCHIP_AMP</code>）</td>
 </tr>
 <tr>
 <td>3</td>
 <td>trust</td>
-<td style="text-align: right;">12</td>
-<td style="text-align: right;">16</td>
-<td style="text-align: right;">4 MiB</td>
+<td style="text-align:right">12</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">4 MiB</td>
 <td>ATF/OP-TEE、SMC/PSCI</td>
 </tr>
 <tr>
 <td>4</td>
 <td>misc</td>
-<td style="text-align: right;">16</td>
-<td style="text-align: right;">20</td>
-<td style="text-align: right;">4 MiB</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">20</td>
+<td style="text-align:right">4 MiB</td>
 <td>host BCB/reboot reason</td>
 </tr>
 <tr>
 <td>5</td>
 <td>hvisor_boot</td>
-<td style="text-align: right;">20</td>
-<td style="text-align: right;">532</td>
-<td style="text-align: right;">512 MiB</td>
+<td style="text-align:right">20</td>
+<td style="text-align:right">532</td>
+<td style="text-align:right">512 MiB</td>
 <td>ext4；hvisor.bin、DTB、Image、zone1 kernel/DTB、boot.scr</td>
 </tr>
 <tr>
 <td>6</td>
 <td>amp</td>
-<td style="text-align: right;">532</td>
-<td style="text-align: right;">548</td>
-<td style="text-align: right;">16 MiB</td>
+<td style="text-align:right">532</td>
+<td style="text-align:right">548</td>
+<td style="text-align:right">16 MiB</td>
 <td><code>amp.img</code></td>
 </tr>
 <tr>
 <td>7</td>
 <td>zone0_rootfs</td>
-<td style="text-align: right;">548</td>
-<td style="text-align: right;">8,740</td>
-<td style="text-align: right;">8 GiB</td>
+<td style="text-align:right">548</td>
+<td style="text-align:right">8,740</td>
+<td style="text-align:right">8 GiB</td>
 <td>Debian 12，ro</td>
 </tr>
 <tr>
 <td>8</td>
 <td>zone0_data</td>
-<td style="text-align: right;">8,740</td>
-<td style="text-align: right;">16,932</td>
-<td style="text-align: right;">8 GiB</td>
+<td style="text-align:right">8,740</td>
+<td style="text-align:right">16,932</td>
+<td style="text-align:right">8 GiB</td>
 <td>ext4；full-root overlay upper/work</td>
 </tr>
 <tr>
 <td>9</td>
 <td>zone1_rootfs</td>
-<td style="text-align: right;">16,932</td>
-<td style="text-align: right;">29,220</td>
-<td style="text-align: right;">12 GiB</td>
+<td style="text-align:right">16,932</td>
+<td style="text-align:right">29,220</td>
+<td style="text-align:right">12 GiB</td>
 <td>Debian 12，ro</td>
 </tr>
 <tr>
 <td>10</td>
 <td>zone1_data</td>
-<td style="text-align: right;">29,220</td>
-<td style="text-align: right;">45,604</td>
-<td style="text-align: right;">16 GiB</td>
+<td style="text-align:right">29,220</td>
+<td style="text-align:right">45,604</td>
+<td style="text-align:right">16 GiB</td>
 <td>ext4；overlay、模型、日志</td>
 </tr>
 <tr>
 <td>11</td>
 <td>zone2_android</td>
-<td style="text-align: right;">45,604</td>
-<td style="text-align: right;">53,796</td>
-<td style="text-align: right;">8 GiB</td>
+<td style="text-align:right">45,604</td>
+<td style="text-align:right">53,796</td>
+<td style="text-align:right">8 GiB</td>
 <td>Android 系统 raw；嵌套 GPT；无 userdata</td>
 </tr>
 <tr>
 <td>12</td>
 <td>zone2_data</td>
-<td style="text-align: right;">53,796</td>
-<td style="text-align: right;">61,988</td>
-<td style="text-align: right;">8 GiB</td>
+<td style="text-align:right">53,796</td>
+<td style="text-align:right">61,988</td>
+<td style="text-align:right">8 GiB</td>
 <td>GPT，一个 userdata 分区</td>
 </tr>
 <tr>
 <td>13</td>
 <td>spare</td>
-<td style="text-align: right;">61,988</td>
-<td style="text-align: right;">~122,102</td>
-<td style="text-align: right;">58.7 GiB</td>
+<td style="text-align:right">61,988</td>
+<td style="text-align:right">~122,102</td>
+<td style="text-align:right">58.7 GiB</td>
 <td>eMMC over-provisioning/OTA/扩容</td>
 </tr>
 </tbody>
@@ -914,101 +934,101 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 <thead>
 <tr>
 <th>分区</th>
-<th style="text-align: right;">起始 (MiB)</th>
-<th style="text-align: right;">结束 (MiB)</th>
-<th style="text-align: right;">大小</th>
+<th style="text-align:right">起始 (MiB)</th>
+<th style="text-align:right">结束 (MiB)</th>
+<th style="text-align:right">大小</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>reserved（host bootloader 不放入 guest）</td>
-<td style="text-align: right;">0</td>
-<td style="text-align: right;">16</td>
-<td style="text-align: right;">16 MiB</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">16 MiB</td>
 </tr>
 <tr>
 <td>misc</td>
-<td style="text-align: right;">16</td>
-<td style="text-align: right;">20</td>
-<td style="text-align: right;">4 MiB</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">20</td>
+<td style="text-align:right">4 MiB</td>
 </tr>
 <tr>
 <td>dtbo</td>
-<td style="text-align: right;">21</td>
-<td style="text-align: right;">25</td>
-<td style="text-align: right;">4 MiB</td>
+<td style="text-align:right">21</td>
+<td style="text-align:right">25</td>
+<td style="text-align:right">4 MiB</td>
 </tr>
 <tr>
 <td>vbmeta</td>
-<td style="text-align: right;">26</td>
-<td style="text-align: right;">27</td>
-<td style="text-align: right;">1 MiB</td>
+<td style="text-align:right">26</td>
+<td style="text-align:right">27</td>
+<td style="text-align:right">1 MiB</td>
 </tr>
 <tr>
 <td>boot</td>
-<td style="text-align: right;">28</td>
-<td style="text-align: right;">92</td>
-<td style="text-align: right;">64 MiB</td>
+<td style="text-align:right">28</td>
+<td style="text-align:right">92</td>
+<td style="text-align:right">64 MiB</td>
 </tr>
 <tr>
 <td>recovery</td>
-<td style="text-align: right;">93</td>
-<td style="text-align: right;">189</td>
-<td style="text-align: right;">96 MiB</td>
+<td style="text-align:right">93</td>
+<td style="text-align:right">189</td>
+<td style="text-align:right">96 MiB</td>
 </tr>
 <tr>
 <td>backup</td>
-<td style="text-align: right;">190</td>
-<td style="text-align: right;">574</td>
-<td style="text-align: right;">384 MiB</td>
+<td style="text-align:right">190</td>
+<td style="text-align:right">574</td>
+<td style="text-align:right">384 MiB</td>
 </tr>
 <tr>
 <td>cache</td>
-<td style="text-align: right;">575</td>
-<td style="text-align: right;">959</td>
-<td style="text-align: right;">384 MiB</td>
+<td style="text-align:right">575</td>
+<td style="text-align:right">959</td>
+<td style="text-align:right">384 MiB</td>
 </tr>
 <tr>
 <td>metadata</td>
-<td style="text-align: right;">960</td>
-<td style="text-align: right;">976</td>
-<td style="text-align: right;">16 MiB（ext4）</td>
+<td style="text-align:right">960</td>
+<td style="text-align:right">976</td>
+<td style="text-align:right">16 MiB（ext4）</td>
 </tr>
 <tr>
 <td>frp</td>
-<td style="text-align: right;">977</td>
-<td style="text-align: right;">978</td>
-<td style="text-align: right;">1 MiB</td>
+<td style="text-align:right">977</td>
+<td style="text-align:right">978</td>
+<td style="text-align:right">1 MiB</td>
 </tr>
 <tr>
 <td>baseparamer</td>
-<td style="text-align: right;">979</td>
-<td style="text-align: right;">980</td>
-<td style="text-align: right;">1 MiB</td>
+<td style="text-align:right">979</td>
+<td style="text-align:right">980</td>
+<td style="text-align:right">1 MiB</td>
 </tr>
 <tr>
 <td>super</td>
-<td style="text-align: right;">981</td>
-<td style="text-align: right;">4093</td>
-<td style="text-align: right;">3112 MiB（3.04 GiB，raw LP）</td>
+<td style="text-align:right">981</td>
+<td style="text-align:right">4093</td>
+<td style="text-align:right">3112 MiB（3.04 GiB，raw LP）</td>
 </tr>
 <tr>
 <td>init_boot</td>
-<td style="text-align: right;">4100</td>
-<td style="text-align: right;">4104</td>
-<td style="text-align: right;">4 MiB</td>
+<td style="text-align:right">4100</td>
+<td style="text-align:right">4104</td>
+<td style="text-align:right">4 MiB</td>
 </tr>
 <tr>
 <td>vendor_boot</td>
-<td style="text-align: right;">4105</td>
-<td style="text-align: right;">4136</td>
-<td style="text-align: right;">32 MiB</td>
+<td style="text-align:right">4105</td>
+<td style="text-align:right">4136</td>
+<td style="text-align:right">32 MiB</td>
 </tr>
 <tr>
 <td>free</td>
-<td style="text-align: right;">4136</td>
-<td style="text-align: right;">8192</td>
-<td style="text-align: right;">约 4.06 GiB</td>
+<td style="text-align:right">4136</td>
+<td style="text-align:right">8192</td>
+<td style="text-align:right">约 4.06 GiB</td>
 </tr>
 </tbody>
 </table>
@@ -1091,15 +1111,15 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 <li>GPT，一个 <code>userdata</code> 分区；</li>
 <li>Android fstab 使用 <code>/dev/block/vdb1</code>；</li>
 <li>recovery fstab 同步；</li>
-<li>SELinux <code>file_contexts</code> 增加：
-  <code>text
-  /dev/block/vdb1 u:object_r:userdata_block_device:s0</code></li>
+<li>SELinux <code>file_contexts</code> 增加：<pre><code class="language-text">/dev/block/vdb1 u:object_r:userdata_block_device:s0
+</code></pre>
+</li>
 <li>hvisor-tool zone2 配两个 virtio-blk：vda 系统盘、vdb userdata。</li>
 </ul>
 <blockquote>
 <p><code>fs_mgr</code> 可以接受整块裸设备，但工程上使用第二块 GPT 的 userdata 分区，避免 by-name、SELinux、vold/checkpoint 的边界问题。</p>
 </blockquote>
-<hr />
+<hr>
 <h2 id="5">5. 启动链<a class="headerlink" href="#5" title="Permanent link">#</a></h2>
 <h3 id="51-u-boot">5.1 U-Boot<a class="headerlink" href="#51-u-boot" title="Permanent link">#</a></h3>
 <ul>
@@ -1114,33 +1134,45 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 <thead>
 <tr>
 <th>项</th>
-<th style="text-align: right;">地址</th>
+<th style="text-align:right">地址</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>board DTB</td>
-<td style="text-align: right;"><code>0x00400000</code></td>
+<td>board DTB（<code>sysoul_iron.dtb</code>）</td>
+<td style="text-align:right"><code>0x00400000</code></td>
 </tr>
 <tr>
 <td>hvisor.bin</td>
-<td style="text-align: right;"><code>0x00500000</code></td>
+<td style="text-align:right"><code>0x00500000</code></td>
 </tr>
 <tr>
-<td>zone0 DTB</td>
-<td style="text-align: right;"><code>0x20000000</code></td>
+<td>zone0 DTB（<code>zone0.dtb</code>）</td>
+<td style="text-align:right"><code>0x21000000</code></td>
 </tr>
 <tr>
-<td>zone0 kernel</td>
-<td style="text-align: right;"><code>0x20400000</code></td>
+<td>zone0 kernel（<code>Image</code>）</td>
+<td style="text-align:right"><code>0x21400000</code></td>
+</tr>
+<tr>
+<td>zone0 initramfs（<code>zone0-initramfs.cpio.gz</code>）</td>
+<td style="text-align:right"><code>0x24000000</code></td>
+</tr>
+<tr>
+<td>zone1 initramfs（hvisor-tool 加载）</td>
+<td style="text-align:right"><code>0x34000000</code></td>
+</tr>
+<tr>
+<td>zone2 vendor/init ramdisk（hvisor-tool 加载）</td>
+<td style="text-align:right"><code>0x5b000000</code>（vendor 在前，init 在 512B 对齐之后）</td>
 </tr>
 <tr>
 <td>AMP 固件</td>
-<td style="text-align: right;"><code>0x07b00000</code></td>
+<td style="text-align:right"><code>0x07b00000</code></td>
 </tr>
 <tr>
 <td>AMP RPmsg 预留</td>
-<td style="text-align: right;"><code>0x07c00000–0x08100000</code></td>
+<td style="text-align:right"><code>0x07c00000–0x08100000</code></td>
 </tr>
 </tbody>
 </table>
@@ -1212,23 +1244,24 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 <figcaption>图 5-1 启动链与内存地址：U-Boot → hvisor → zone0 → hvisor-tool → zone1/zone2</figcaption></figure>
 <ul>
 <li><code>bootm 0x500000 - 0x400000</code> 把 board DTB 交给 hvisor；</li>
-<li>zone0 DTB/kernel 必须在 <code>0x20000000/0x20400000</code>；</li>
+<li>zone0 DTB/kernel/initramfs 必须在 <code>0x21000000/0x21400000/0x24000000</code>；</li>
 <li>AMP 固件和 RPmsg 区域必须从 Linux/hvisor 内存中保留。</li>
 </ul>
-<p>启动命令示例：</p>
-<pre><code class="language-text">ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x500000 hvisor.bin
-ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x400000 board.dtb
-ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x20000000 zone0.dtb
-ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x20400000 Image
+<p>启动命令示例（当前 <code>out/boot/boot.cmd</code>，<code>hvisor_boot</code> 为 GPT 第 5 分区）：</p>
+<pre><code class="language-text">ext4load mmc 0:5 0x500000 hvisor.bin
+ext4load mmc 0:5 0x400000 sysoul_iron.dtb
+ext4load mmc 0:5 0x21000000 zone0.dtb
+ext4load mmc 0:5 0x21400000 Image
+ext4load mmc 0:5 0x24000000 zone0-initramfs.cpio.gz
 bootm 0x500000 - 0x400000
 </code></pre>
 <h3 id="53-amp">5.3 AMP<a class="headerlink" href="#53-amp" title="Permanent link">#</a></h3>
 <ul>
-<li>U-Boot <code>amp_cpus_on()</code> 按名字 <code>"amp"</code> 读取 <code>amp</code> 分区；</li>
+<li>U-Boot <code>amp_cpus_on()</code> 按名字 <code>&quot;amp&quot;</code> 读取 <code>amp</code> 分区；</li>
 <li><code>fit_standalone_release()</code> 释放 PMU M0；</li>
 <li>需要 <code>CONFIG_AMP</code>、<code>CONFIG_ROCKCHIP_AMP</code>、<code>CONFIG_ROCKCHIP_SMCCC</code>、<code>RKIMG_BOOTLOADER</code>。</li>
 </ul>
-<hr />
+<hr>
 <h2 id="6">6. 编译与产物<a class="headerlink" href="#6" title="Permanent link">#</a></h2>
 <figure class="svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="各组件编译产物与依赖关系">
   <defs>
@@ -1375,8 +1408,8 @@ make -C hvisor-tool all ARCH=arm64 LOG=LOG_INFO \
 <p>由 <code>program/build/make-amp.sh</code> 从 Linux SDK 自带的 RT-Thread 源码（<code>rtos/bsp/rockchip/rk3588-mcu</code> + <code>common</code> + <code>hal/</code>）编译并打包：</p>
 <pre><code class="language-bash">~/data/haier/program/build/make-amp.sh
 </code></pre>
-<p>需要 <code>arm-none-eabi</code> GCC（默认 <code>~/data/haier/toolchains/arm-none-eabi</code>，可用 <code>ARM_NONE_EABI</code> 指定）和 <code>scons</code>（<code>python3 -m pip install --user scons</code>）。</p>
-<p>产物：<code>out/final/Image/amp.img</code>（约 109,056 B）。未签名；若板端强制 FIT 签名，需要 SDK 的 key/sign_tool。</p>
+<p>由 <code>hvisor-builder:22.04</code> 镜像内置的 <code>arm-none-eabi</code> GCC 与 <code>scons</code> 编译（<code>run.sh</code> 在容器内调用 <code>make-amp.sh</code>）；宿主机不需要安装工具链。</p>
+<p>产物：<code>out/final/Image/amp.img</code>（当前 112,128 B，uImage FIT，load 0x07b00000）。未签名；若板端强制 FIT 签名，需要 SDK 的 key/sign_tool。</p>
 <h3 id="64-minicpm4">6.4 MiniCPM4 模型<a class="headerlink" href="#64-minicpm4" title="Permanent link">#</a></h3>
 <ul>
 <li>模型：<code>MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm</code></li>
@@ -1395,33 +1428,53 @@ make -C hvisor-tool all ARCH=arm64 LOG=LOG_INFO \
 </ul>
 <h3 id="66-u-boot-bootscr">6.6 U-Boot 与 boot.scr<a class="headerlink" href="#66-u-boot-bootscr" title="Permanent link">#</a></h3>
 <pre><code class="language-bash">cd &lt;SDK&gt;/u-boot
-make rk3588_defconfig
-# 合并 AMP 配置（或手动打开 CONFIG_AMP / CONFIG_ROCKCHIP_AMP）
+make sysoul_x3300_defconfig
+# 合并 AMP 配置（rk-amp.config，由 build-in-container.sh 追加并 olddefconfig）
 scripts/kconfig/merge_config.sh .config configs/rk-amp.config
-# 确认：CONFIG_BOOTDELAY=5；CONFIG_CMD_EXT4 或 CONFIG_CMD_FAT；CONFIG_AMP / CONFIG_ROCKCHIP_AMP
+# 确认：CONFIG_BOOTDELAY=5；CONFIG_CMD_EXT4；CONFIG_AMP / CONFIG_ROCKCHIP_AMP
 make -j$(nproc)
+COMPRESSION=gzip make u-boot.itb
 </code></pre>
 <ul>
-<li><code>uboot.img</code> 来自 U-Boot 构建；<code>trust.img</code>/<code>misc.img</code> 用 SDK/rkbin 对应产物；loader 用 <code>rkbin</code> 的 loader。</li>
-<li><code>boot.cmd</code>：
-  <code>text
-  ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x500000 hvisor.bin
-  ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x400000 board.dtb
-  ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x20000000 zone0.dtb
-  ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x20400000 Image
-  bootm 0x500000 - 0x400000</code></li>
-<li>生成 <code>boot.scr</code>：
-  <code>bash
-  mkimage -A arm64 -T script -C none -n "hvisor boot" -d boot.cmd boot.scr</code></li>
-<li>编译期 <code>CONFIG_BOOTCOMMAND</code> 指向：
-  <code>text
-  ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x43000000 boot.scr; source 0x43000000</code></li>
-<li><code>CONFIG_BOOTDELAY=5</code>：5 秒内按键进 prompt，否则执行 <code>bootcmd</code>。</li>
-<li>若保存过旧环境，首次 <code>env default -a; saveenv</code> 或擦环境，否则旧 <code>bootcmd</code>/<code>bootdelay</code> 会覆盖编译期默认值。</li>
+<li>
+<p><code>uboot.img</code> 是 4 MiB 双份 U-Boot FIT（<code>u-boot.itb</code> 写 0 和 2 MiB 偏移）；<code>trust.img</code> 由 <code>trust_merger</code> 用 SDK/rkbin 的 BL31/OP-TEE 生成；<code>misc.img</code> 为 4 MiB 清零 BCB。</p>
+</li>
+<li>
+<p><strong>U-Boot DTS</strong>：<code>u-boot/arch/arm/dts/rk3588-sysoul_x3300.dts</code> 的 <code>chosen { u-boot,spl-boot-order = &amp;sdhci, &amp;spi_nand, &amp;spi_nor; }</code> 让 SPL 只从 eMMC 启动、不探测已禁用的 TF 卡槽（TF 卡槽与 UART5 M0 共用 GPIO4_D4/D5）。改后需重编 SPL 与 U-Boot。</p>
+</li>
+<li>
+<p><strong>MiniLoaderAll.bin</strong>：由 rkbin DDR init + USB plug + 本树 U-Boot SPL 经 <code>scripts/spl.sh</code>/<code>boot_merger</code> 生成（<code>build-in-container.sh</code>）。<strong>不要传 <code>--tpl</code></strong>：本树 <code>tpl/u-boot-tpl.bin</code> 只是约 1 KiB 的 tiny TPL，<code>spl.sh</code> 会用它替换 rkbin FlashData 的 DDR init，生成无法拉起 DRAM 的 loader（358,848 B，2026-12-29 的故障版本）。正确的 loader 必须 ≥ 400,000 B 且包含 <code>ddr-v1.</code>（当前 510,400 B），<code>preflight.py</code> 与烧录脚本都会校验。</p>
+</li>
+<li>
+<p><code>boot.cmd</code>（<code>hvisor_boot</code> 为 GPT 第 5 分区）：</p>
+<pre><code class="language-text">ext4load mmc 0:5 0x500000 hvisor.bin
+ext4load mmc 0:5 0x400000 sysoul_iron.dtb
+ext4load mmc 0:5 0x21000000 zone0.dtb
+ext4load mmc 0:5 0x21400000 Image
+ext4load mmc 0:5 0x24000000 zone0-initramfs.cpio.gz
+bootm 0x500000 - 0x400000
+</code></pre>
+</li>
+<li>
+<p>生成 <code>boot.scr</code>（必须用本树 <code>tools/mkimage</code>）：</p>
+<pre><code class="language-bash">mkimage -A arm64 -T script -C none -n &quot;hvisor boot&quot; -d boot.cmd boot.scr
+</code></pre>
+</li>
+<li>
+<p>编译期 <code>CONFIG_BOOTCOMMAND</code> 指向：</p>
+<pre><code class="language-text">ext4load mmc 0:5 0x43000000 boot.scr; source 0x43000000
+</code></pre>
+</li>
+<li>
+<p><code>CONFIG_BOOTDELAY=5</code>：5 秒内按键进 prompt，否则执行 <code>bootcmd</code>。</p>
+</li>
+<li>
+<p>若保存过旧环境，首次 <code>env default -a; saveenv</code> 或擦环境，否则旧 <code>bootcmd</code>/<code>bootdelay</code> 会覆盖编译期默认值。</p>
+</li>
 </ul>
 <h3 id="67-linux-kernelzone0zone1">6.7 Linux kernel（zone0/zone1）<a class="headerlink" href="#67-linux-kernelzone0zone1" title="Permanent link">#</a></h3>
 <pre><code class="language-bash">cd &lt;SDK&gt;/kernel-6.1
-make ARCH=arm64 rockchip_linux_defconfig
+make ARCH=arm64 sysoul_x3300_defconfig
 # 确认：
 # CONFIG_ARM_SCMI_PROTOCOL=y
 # CONFIG_ARM_SCMI_TRANSPORT_VIRTIO=y
@@ -1435,7 +1488,7 @@ make ARCH=arm64 Image dtbs modules -j$(nproc)
 <li>产物 <code>Image</code>、DTB、<code>modules</code> 放进 <code>hvisor_boot</code> 或 rootfs 的 <code>/lib/modules</code>；</li>
 <li>如果改内核，<code>hvisor.ko</code> 必须用同一内核重新编译。</li>
 </ul>
-<h3 id="68-android-guest-android-14">6.8 Android guest（Android 14 / GKI）<a class="headerlink" href="#68-android-guest-android-14" title="Permanent link">#</a></h3>
+<h3 id="68-android-guestandroid-14-gki">6.8 Android guest（Android 14 / GKI）<a class="headerlink" href="#68-android-guestandroid-14-gki" title="Permanent link">#</a></h3>
 <pre><code class="language-bash">cd ~/data/haier/android14_sdk
 source build/envsetup.sh
 lunch sysoul_x3300-userdebug
@@ -1457,34 +1510,410 @@ lunch sysoul_x3300-userdebug
 </ul>
 <h3 id="610-updateimg">6.10 update.img 与分区镜像<a class="headerlink" href="#610-updateimg" title="Permanent link">#</a></h3>
 <ul>
-<li><code>update.img</code> 可由 Rockchip <code>Linux_Pack_Firmware</code>/<code>mkupdate.sh</code> 按 <code>package-file</code> 打包；</li>
-<li>当前完整布局超过 4GiB 时，<code>update.img</code> 容易失败；建议：</li>
-<li><code>update.img</code> 只放 bootloader + hvisor_boot + amp（体积小）；</li>
-<li>rootfs/data/Android 系统盘/userdata 按分区直刷；</li>
-<li>分区直刷可用 <code>upgrade_tool</code>/<code>rkdeveloptool</code>/Linux <code>dd</code>，以 <code>by-partlabel</code> 或 <code>parameter</code> 偏移为准；</li>
-<li>完整命令见 §17。</li>
+<li><code>update.img</code> 由 <code>make-deploy.sh</code> 用 Rockchip <code>rkImageMaker -RK3588 MiniLoaderAll.bin update.tmp.img update.img</code> 打包；<code>package-file</code> 只含最小启动链（8 个条目）：<pre><code class="language-text">bootloader  MiniLoaderAll.bin
+parameter   parameter.txt
+trust       Image/trust.img
+uboot       Image/uboot.img
+misc        Image/misc.img
+hvisor_boot hvisor_boot.ext4
+amp         Image/amp.img
+</code></pre>
+</li>
+<li>当前 <code>update.img</code> 为 550,595,146 B（525.1 MiB）；<strong>不含</strong>六个大直刷盘（<code>zone0/zone1 rootfs+data</code>、<code>zone2_android</code>、<code>zone2_data</code>，逻辑大小约 60 GiB）。</li>
+<li>分区直刷用 <code>program/build/flash-full-deploy.sh</code>（<code>upgrade_tool WL &lt;LBA&gt; &lt;img&gt;</code> + <code>UL</code> loader），或在运行中的 root Linux 用 <code>dd</code> 按 <code>by-partlabel</code> 写入；LBA 以 <code>parameter.txt</code> 为准。</li>
+<li>两种烧录方式的完整流程、Loader/Maskrom 处理、校验和故障对照见 §7。</li>
 </ul>
-<hr />
+<hr>
 <h2 id="7">7. 烧写与首次部署<a class="headerlink" href="#7" title="Permanent link">#</a></h2>
+<p>本章是烧录与首次上电的完整流程，分为 <strong>update.img</strong>（最小整包，只更新启动链）和 <strong>direct</strong>（11 个分区全量烧录）两条路径，以及 Loader/Maskrom 模式处理、首次启动验证和 Android GPU rebind 绕过。三个烧录辅助脚本都在 <code>program/build/</code>：</p>
+<table>
+<thead>
+<tr>
+<th>脚本</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>flash-update-img.sh</code></td>
+<td>烧 <code>deploy/update.img</code>（loader + GPT + trust/uboot/misc + hvisor_boot + amp）；Loader 直接 <code>UF</code>，Maskrom 先 <code>DB</code> 好 loader</td>
+</tr>
+<tr>
+<td><code>flash-full-deploy.sh</code></td>
+<td>direct 烧录：<code>WL</code> 11 个分区 + <code>UL</code> loader；支持 <code>--write-parameter</code>、<code>--skip-loader</code>、<code>--verify-checksums</code></td>
+</tr>
+<tr>
+<td><code>rebind-gpu.sh</code></td>
+<td>zone2 Android GPU 首次 probe 失败时的临时绕过（SSH 到 zone0 向 zone2 console 注入 rebind）</td>
+</tr>
+</tbody>
+</table>
 <blockquote>
-<p>以下命令均为示例，设备名必须按现场 <code>lsblk</code>/<code>by-partlabel</code> 替换。</p>
+<p><strong>今天（只烧 update.img）走 §7.4；换 rootfs/Android/全盘重装走 §7.5。</strong> 两条路径都依赖 <code>deploy/parameter.txt</code> 的 LBA 与 <code>deploy/bootloader/MiniLoaderAll.bin</code>。</p>
 </blockquote>
+<h3 id="71">7.1 烧录制品与校验<a class="headerlink" href="#71" title="Permanent link">#</a></h3>
+<p><code>program/build/package.sh</code> 结束后的产物在 <code>~/data/haier/deploy/</code>：</p>
+<pre><code class="language-text">deploy/
+├── update.img / update.img.md5       # 最小整包（RKFW，8 个 entry）
+├── MiniLoaderAll.bin                 # 与 bootloader/MiniLoaderAll.bin 相同
+├── bootloader/{MiniLoaderAll.bin,trust.img,uboot.img,misc.img}
+├── boot/{hvisor_boot.ext4,amp.img}
+├── direct/{zone0_rootfs.img,zone0_data.img,zone1_rootfs.img,zone1_data.img,zone2_android.img,zone2_data.img}
+├── checksums.sha256 / direct-checksums.sha256 / checksums.all.sha256
+├── direct-sizes.txt / package-file / parameter.txt
+├── preflight.log
+└── flash-*.log                       # 每次烧录的日志（脚本生成）
+</code></pre>
+<p>校验命令：</p>
+<pre><code class="language-bash">cd ~/data/haier/deploy
+md5sum -c update.img.md5                   # 快（525 MiB）
+sha256sum -c checksums.all.sha256          # 慢（直刷盘 ~60 GiB），可选
+head -n 1 preflight.log                    # 期望：PREFLIGHT: ... 0 failures
+</code></pre>
+<p><code>update.img</code> 的 8 个条目（<code>upgrade_tool SFI update.img</code>）：</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:right">EntryNo</th>
+<th>文件</th>
+<th>目标</th>
+<th style="text-align:right">大小</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">0</td>
+<td><code>package-file</code></td>
+<td>—</td>
+<td style="text-align:right">251</td>
+</tr>
+<tr>
+<td style="text-align:right">1</td>
+<td><code>MiniLoaderAll.bin</code></td>
+<td>eMMC loader</td>
+<td style="text-align:right">510,400</td>
+</tr>
+<tr>
+<td style="text-align:right">2</td>
+<td><code>parameter.txt</code></td>
+<td><code>parameter</code>（GPT）</td>
+<td style="text-align:right">605</td>
+</tr>
+<tr>
+<td style="text-align:right">3</td>
+<td><code>trust.img</code></td>
+<td><code>trust</code></td>
+<td style="text-align:right">4 MiB</td>
+</tr>
+<tr>
+<td style="text-align:right">4</td>
+<td><code>uboot.img</code></td>
+<td><code>uboot</code></td>
+<td style="text-align:right">4 MiB</td>
+</tr>
+<tr>
+<td style="text-align:right">5</td>
+<td><code>misc.img</code></td>
+<td><code>misc</code></td>
+<td style="text-align:right">4 MiB</td>
+</tr>
+<tr>
+<td style="text-align:right">6</td>
+<td><code>hvisor_boot.ext4</code></td>
+<td><code>hvisor_boot</code></td>
+<td style="text-align:right">512 MiB</td>
+</tr>
+<tr>
+<td style="text-align:right">7</td>
+<td><code>amp.img</code></td>
+<td><code>amp</code></td>
+<td style="text-align:right">112,128</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Loader 关键点</strong>：<code>MiniLoaderAll.bin</code> 必须包含 rkbin DDR init firmware（大小 ≥ 400,000 B，且包含字符串 <code>ddr-v1.</code>）。2026-12-29 的旧 loader（358,848 B，md5 <code>db001f9a4f71b0cfb32b501892940630</code>）错误地用了 <code>--tpl</code>，丢掉 DDR init firmware，<code>UL</code> 写入后冷启动会直接落回 Maskrom、UART2 无输出。当前 loader（510,400 B，md5 <code>e2e0458f02a72255632814ea32067c7a</code>）已修复；<code>preflight.py</code>、<code>flash-update-img.sh</code>、<code>flash-full-deploy.sh</code> 都会校验并拒绝该坏 md5 或缺少 DDR init 的 loader（<code>--allow-unknown-loader</code> 仅用于跳过非坏 md5 的 DDR init 检查，慎用）。</p>
+<h3 id="72">7.2 工具与连接<a class="headerlink" href="#72" title="Permanent link">#</a></h3>
+<ul>
+<li><strong>upgrade_tool</strong>：Linux SDK 自带 v2.44，位于 <code>~/data/haier/linux61_sdk/tools/linux/Linux_Upgrade_Tool/Linux_Upgrade_Tool/upgrade_tool</code>；脚本会自动探测（也可 <code>UPGRADE_TOOL=/path/to/upgrade_tool</code>）。</li>
+<li><strong>USB OTG</strong>：板卡接 USB OTG 烧录线到主机；<code>upgrade_tool LD</code> 应看到 <code>Vid=0x2207,Pid=0x350b</code> 以及 <code>Mode=Loader</code> 或 <code>Mode=Maskrom</code>。</li>
+<li><strong>串口</strong>：UART2（CP2104）1500000 8N1 → 主机上通常为 <code>/dev/ttyUSB0</code>（或 <code>/dev/serial/by-id/usb-Silicon_Labs_CP2104_*</code>），例如 <code>picocom -b 1500000 /dev/ttyUSB0</code>。AMP 串口为 UART5 M0（另一路 1,500,000 8N1）。</li>
+<li><strong>网络</strong>：主机 <code>192.168.255.1/24</code>，zone0 <code>192.168.255.2</code>，zone1 <code>192.168.255.3</code>，zone2 <code>192.168.255.4</code>（见 §17.11）。</li>
+<li><strong>断电/上电</strong>：按现场方式（继电器/电源按钮）；<code>DB</code> 报 <code>check ddr</code>/<code>check usb</code> 时断电约 30 s 再上电重试。</li>
+<li><strong>主机依赖</strong>：<code>picocom</code>（串口）、<code>sshpass</code>（<code>rebind-gpu.sh</code> 用），<code>upgrade_tool</code> 来自 SDK，不需要额外安装。</li>
+</ul>
+<h3 id="73-loader-maskrom">7.3 进入 Loader / Maskrom 模式<a class="headerlink" href="#73-loader-maskrom" title="Permanent link">#</a></h3>
+<p><code>upgrade_tool LD</code> 输出示例：</p>
+<pre><code class="language-text">List of rockusb connected(1)
+DevNo=1	Vid=0x2207,Pid=0x350b,LocationID=19	Mode=Loader	SerialNo=
+</code></pre>
+<ul>
+<li><strong>Loader 模式（推荐）</strong>：板子已正常启动到 root Linux 时，在 UART2 的 zone0 root shell 执行 <code>reboot loader</code>，等几秒后 <code>LD</code> 显示 <code>Mode=Loader</code>。</li>
+<li><strong>Maskrom 模式（BootROM）</strong>：loader 损坏或起不来时自动落到 BootROM Maskrom，<code>LD</code> 显示 <code>Mode=Maskrom</code>。此时必须先 <code>DB</code> 下载好的 loader 到 RAM，再 <code>UF</code>/<code>WL</code>；<code>flash-update-img.sh</code>/<code>flash-full-deploy.sh</code> 会自动做这一步。</li>
+<li><strong>经验</strong>：
+<ul>
+<li><code>DB</code> 报 <code>check usb</code> / <code>check ddr</code>：断电约 30 s 再上电，重试；</li>
+<li><code>UL</code> 报 <code>Test Device</code>（处于 DB/USB-MSC 状态）：断电上电回到 BootROM Maskrom（<code>LD</code> 显示 <code>Mode=Maskrom</code>）后再 <code>UL</code>，或重新运行 <code>flash-update-img.sh</code>；</li>
+<li><code>RD</code> 失败/超时常见（<code>UF</code>/<code>UL</code> 已把板子复位），不影响；</li>
+<li>任何情况下都不要用坏的 358,848 B loader 做 <code>DB</code>/<code>UL</code>。</li>
+</ul>
+</li>
+</ul>
+<h3 id="74-updateimg">7.4 update.img 烧录（最小整包，只更新启动链）<a class="headerlink" href="#74-updateimg" title="Permanent link">#</a></h3>
+<p><strong>写入</strong>：eMMC loader + <code>parameter.txt</code>（GPT）+ <code>trust</code> + <code>uboot</code> + <code>misc</code> + <code>hvisor_boot</code> + <code>amp</code>。<strong>不写</strong>六个直刷盘（<code>zone0/zone1 rootfs+data</code>、<code>zone2_android</code>、<code>zone2_data</code>）。</p>
+<p><strong>脚本（推荐）</strong>：</p>
+<pre><code class="language-bash">cd ~/data/haier/program/build
+./flash-update-img.sh --dry-run     # 校验 md5/SFI/loader 并打印命令，不碰板子
+./flash-update-img.sh               # 实际烧录
+</code></pre>
+<p>脚本行为：</p>
 <ol>
-<li>在 eMMC 上创建 GPT 和分区（见 §4.2）。</li>
-<li>写入 bootloader：loader/security/uboot/trust/misc。</li>
-<li>格式化 <code>hvisor_boot</code> 为 ext4，写入 hvisor/DTB/Image/boot.scr。</li>
-<li>写入 <code>amp.img</code> 到 <code>amp</code> 分区起始。</li>
-<li>写入 <code>zone0_rootfs</code>/<code>zone1_rootfs</code>（ro ext4/erofs）。</li>
-<li>格式化 <code>zone0_data</code>/<code>zone1_data</code> 为 ext4。</li>
-<li>写入 <code>zone2_android</code> 系统盘（嵌套 GPT，无 userdata）。</li>
-<li>在 <code>zone2_data</code> 创建 GPT + userdata 分区，首次由 Android 格式化。</li>
-<li>启动 U-Boot，确认 5 秒后自动进入 hvisor。</li>
-<li>在 zone0 挂载/检查 <code>hvisor_boot</code>，启动 hvisor-tool，再启动 zone1/zone2。</li>
+<li>校验 <code>update.img.md5</code>、loader（拒绝坏 loader，要求 <code>ddr-v1.</code>）和 <code>SFI</code> 的 8 个 entry；</li>
+<li><code>upgrade_tool LD</code>：<code>Mode=Loader</code> → 直接 <code>UF</code>；<code>Mode=Maskrom</code> → <code>upgrade_tool DB deploy/bootloader/MiniLoaderAll.bin</code>，再 <code>UF</code>；</li>
+<li><code>upgrade_tool UF deploy/update.img</code>；</li>
+<li><code>upgrade_tool RD</code> 复位（<code>UF</code> 自动复位时 <code>RD</code> 失败属正常）；</li>
+<li>日志写入 <code>deploy/flash-update-img-&lt;timestamp&gt;.log</code>。</li>
 </ol>
-<blockquote>
-<p>不把 <code>update.img</code> 当成唯一部署方式：整体镜像可能超过 4GiB，且 Android raw 盘较大；建议按分区直接刷写，保留可恢复路径。</p>
-</blockquote>
-<hr />
+<p>常用参数：<code>--dry-run</code>、<code>--image PATH</code>、<code>--loader PATH</code>、<code>--allow-unknown-loader</code>、<code>--no-md5</code>、<code>--no-reset</code>。</p>
+<p><strong>手动等价步骤</strong>：</p>
+<pre><code class="language-bash">TOOL=~/data/haier/linux61_sdk/tools/linux/Linux_Upgrade_Tool/Linux_Upgrade_Tool/upgrade_tool
+D=~/data/haier/deploy
+&quot;$TOOL&quot; LD
+# 若 Mode=Maskrom：先把好 loader 下载到 RAM
+&quot;$TOOL&quot; DB &quot;$D/bootloader/MiniLoaderAll.bin&quot;
+&quot;$TOOL&quot; LD                # 期望 Mode=Loader
+&quot;$TOOL&quot; UF &quot;$D/update.img&quot;
+&quot;$TOOL&quot; RD
+</code></pre>
+<p><strong>说明</strong>：</p>
+<ul>
+<li><code>update.img</code> 里只有启动链和 <code>parameter.txt</code>，<code>UF</code> 会更新 GPT 并重写上述 7 个分区；<code>zone0_rootfs</code>/<code>zone0_data</code>/<code>zone1_rootfs</code>/<code>zone1_data</code>/<code>zone2_android</code>/<code>zone2_data</code> 保持原样（新板或换内容需 §7.5）。</li>
+<li>烧完先看 UART2 是否有 U-Boot/hvisor 输出（§7.6）；冷启动进 Maskrom 说明 loader 未生效/损坏，用 §7.1 校验后重烧。</li>
+</ul>
+<h3 id="75-direct-11-loader">7.5 direct 分区烧录（11 个分区 + loader）<a class="headerlink" href="#75-direct-11-loader" title="Permanent link">#</a></h3>
+<p><strong>脚本（推荐）</strong>：</p>
+<pre><code class="language-bash">cd ~/data/haier/program/build
+./flash-full-deploy.sh --dry-run              # 打印步骤，不碰板子
+./flash-full-deploy.sh                        # Loader: 直接 WL；Maskrom: 先 DB 再 WL
+./flash-full-deploy.sh --verify-checksums     # 先校验 sha256（~60 GiB，慢）
+./flash-full-deploy.sh --write-parameter      # 全新 eMMC / GPT 不匹配时先写 parameter
+</code></pre>
+<p>脚本按 <code>parameter.txt</code> 的 LBA 依次 <code>WL</code> 11 个分区，最后 <code>UL</code> loader 写入 eMMC，再 <code>RD</code>：</p>
+<table>
+<thead>
+<tr>
+<th>分区</th>
+<th>LBA（512B 扇区）</th>
+<th>镜像</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>uboot</td>
+<td><code>0x4000</code></td>
+<td><code>bootloader/uboot.img</code></td>
+</tr>
+<tr>
+<td>trust</td>
+<td><code>0x6000</code></td>
+<td><code>bootloader/trust.img</code></td>
+</tr>
+<tr>
+<td>misc</td>
+<td><code>0x8000</code></td>
+<td><code>bootloader/misc.img</code></td>
+</tr>
+<tr>
+<td>hvisor_boot</td>
+<td><code>0xa000</code></td>
+<td><code>boot/hvisor_boot.ext4</code></td>
+</tr>
+<tr>
+<td>amp</td>
+<td><code>0x10a000</code></td>
+<td><code>boot/amp.img</code></td>
+</tr>
+<tr>
+<td>zone0_rootfs</td>
+<td><code>0x112000</code></td>
+<td><code>direct/zone0_rootfs.img</code></td>
+</tr>
+<tr>
+<td>zone0_data</td>
+<td><code>0x1112000</code></td>
+<td><code>direct/zone0_data.img</code></td>
+</tr>
+<tr>
+<td>zone1_rootfs</td>
+<td><code>0x2112000</code></td>
+<td><code>direct/zone1_rootfs.img</code></td>
+</tr>
+<tr>
+<td>zone1_data</td>
+<td><code>0x3912000</code></td>
+<td><code>direct/zone1_data.img</code></td>
+</tr>
+<tr>
+<td>zone2_android</td>
+<td><code>0x5912000</code></td>
+<td><code>direct/zone2_android.img</code></td>
+</tr>
+<tr>
+<td>zone2_data</td>
+<td><code>0x6912000</code></td>
+<td><code>direct/zone2_data.img</code></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>--write-parameter</code>：在 Loader 模式下先执行 <code>upgrade_tool DI -p deploy/parameter.txt</code>（重建 GPT/parameter）；全新 eMMC 或 GPT 不匹配时必须先做（等价于先烧一次 <code>update.img</code> 或单独 <code>DI -p</code>）；</li>
+<li><code>--skip-loader</code>：不动 eMMC loader（eMMC 上已是好 loader 时）；</li>
+<li><code>--loader PATH</code>、<code>--allow-unknown-loader</code>：同 §7.4；</li>
+<li>日志写入 <code>deploy/flash-full-deploy-&lt;timestamp&gt;.log</code>。</li>
+</ul>
+<p><strong>手动等价步骤</strong>：</p>
+<pre><code class="language-bash">TOOL=~/data/haier/linux61_sdk/tools/linux/Linux_Upgrade_Tool/Linux_Upgrade_Tool/upgrade_tool
+D=~/data/haier/deploy
+&quot;$TOOL&quot; LD
+# Mode=Maskrom:  &quot;$TOOL&quot; DB &quot;$D/bootloader/MiniLoaderAll.bin&quot;
+# 全新 GPT:      &quot;$TOOL&quot; DI -p &quot;$D/parameter.txt&quot;
+$TOOL WL 0x4000    $D/bootloader/uboot.img
+$TOOL WL 0x6000    $D/bootloader/trust.img
+$TOOL WL 0x8000    $D/bootloader/misc.img
+$TOOL WL 0xa000    $D/boot/hvisor_boot.ext4
+$TOOL WL 0x10a000  $D/boot/amp.img
+$TOOL WL 0x112000  $D/direct/zone0_rootfs.img
+$TOOL WL 0x1112000 $D/direct/zone0_data.img
+$TOOL WL 0x2112000 $D/direct/zone1_rootfs.img
+$TOOL WL 0x3912000 $D/direct/zone1_data.img
+$TOOL WL 0x5912000 $D/direct/zone2_android.img
+$TOOL WL 0x6912000 $D/direct/zone2_data.img
+$TOOL UL $D/bootloader/MiniLoaderAll.bin
+$TOOL RD
+</code></pre>
+<p><strong>从运行中的 root Linux 写分区（可选，主机无 USB OTG 时）</strong>：</p>
+<pre><code class="language-bash">cd ~/data/haier/deploy/direct
+# 设备名按 lsblk 替换；用 by-partlabel 最稳
+sudo dd if=zone0_rootfs.img   of=/dev/disk/by-partlabel/zone0_rootfs   bs=4M conv=fsync
+sudo dd if=zone0_data.img     of=/dev/disk/by-partlabel/zone0_data     bs=4M conv=fsync
+sudo dd if=zone1_rootfs.img   of=/dev/disk/by-partlabel/zone1_rootfs   bs=4M conv=fsync
+sudo dd if=zone1_data.img     of=/dev/disk/by-partlabel/zone1_data     bs=4M conv=fsync
+sudo dd if=zone2_android.img  of=/dev/disk/by-partlabel/zone2_android  bs=4M conv=fsync
+sudo dd if=zone2_data.img     of=/dev/disk/by-partlabel/zone2_data     bs=4M conv=fsync
+sync
+</code></pre>
+<ul>
+<li><code>zone2_data</code> 是空 GPT + userdata 分区，首次由 Android 格式化，host 侧不要预格式化；</li>
+<li>单独恢复 bootloader 用 <code>deploy/bootloader/</code> 下 4 个镜像（loader/trust/uboot/misc）；</li>
+<li>烧完执行 <code>sgdisk -p</code>/<code>lsblk -f</code> 检查 GPT 与文件系统。</li>
+</ul>
+<p><strong>选型</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>用法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>只更新 bootloader / GPT / hvisor_boot / amp（日常迭代）</td>
+<td>§7.4 <code>flash-update-img.sh</code>（525 MiB，快）</td>
+</tr>
+<tr>
+<td>首次整板装机 / 换 rootfs / 换 Android / 换 userdata</td>
+<td>先 §7.4（写 GPT+loader）再 §7.5（或 <code>flash-full-deploy.sh --write-parameter</code>）</td>
+</tr>
+<tr>
+<td>只换 zone2 Android 系统盘</td>
+<td>§7.5 的 <code>zone2_android</code> 单分区（或整跑 direct）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="76-gpu-rebind">7.6 首次启动、验证与 GPU rebind<a class="headerlink" href="#76-gpu-rebind" title="Permanent link">#</a></h3>
+<ol>
+<li>
+<p>UART2 接好（1500000 8N1）并上电；U-Boot 打印 <code>Hit any key to stop autoboot: 5</code>，不按键则执行 <code>bootcmd</code> 读取 <code>hvisor_boot</code>（第 5 分区）的 <code>boot.scr</code>；</p>
+</li>
+<li>
+<p><code>boot.scr</code> 依次加载 <code>hvisor.bin@0x500000</code>、<code>sysoul_iron.dtb@0x400000</code>、<code>zone0.dtb@0x21000000</code>、<code>Image@0x21400000</code>、<code>zone0-initramfs.cpio.gz@0x24000000</code>，然后 <code>bootm 0x500000 - 0x400000</code>；后续地址见 §5.2；</p>
+</li>
+<li>
+<p>看到 hvisor 日志、zone0 Linux 启动；systemd 服务依次拉起 <code>hvisor-virtio</code> → <code>hvisor-dclk</code> → <code>hvisor-zones</code> → <code>zone0-dhcp</code>，zone1/zone2 自动启动；</p>
+</li>
+<li>
+<p>网络验证（主机 192.168.255.1）：<code>ping 192.168.255.2/3/4</code>；<code>curl -s http://192.168.255.3:8080/api/status</code>；</p>
+</li>
+<li>
+<p>Android 验证：<code>/var/log/hvisor/zone2-console.log</code>（在 zone0 上），等 <code>sys.boot_completed=1</code>；</p>
+</li>
+<li>
+<p><strong>Android GPU 首次 probe 失败（已知问题）</strong>：若 zone2 日志出现 <code>Failed to soft-reset GPU</code> / <code>probe of fb000000.gpu failed</code>、SurfaceFlinger 崩溃循环、<code>sys.boot_completed</code> 为空，在主机运行：</p>
+<pre><code class="language-bash">cd ~/data/haier/program/build
+./rebind-gpu.sh                       # 默认 firefly@192.168.255.2；可用 ROOTLINUX_HOST/ROOTLINUX_PASS 覆盖
+</code></pre>
+<p>脚本 SSH 到 zone0，向 <code>/dev/pts/1</code>（zone2 console）注入 <code>su 0 sh -c 'echo fb000000.gpu &gt; /sys/bus/platform/drivers/mali/bind'</code>，并检查 <code>Probed as mali0</code> 与 host <code>pm_genpd_summary</code> 的 <code>gpu on/active</code>。<strong>每次冷启动需要做一次</strong>，直到构建侧修复首次 probe。</p>
+<ul>
+<li>若 zone0 尚未配管理 IP，在 UART2 root shell 执行 <code>ip link set br0 up; ip addr replace 192.168.255.2/24 dev br0</code>；</li>
+<li><code>rebind-gpu.sh</code> 需要主机有 <code>sshpass</code>；</li>
+<li>也可手动在 zone2 console 用 <code>su 0 sh -c 'echo fb000000.gpu &gt; /sys/bus/platform/drivers/mali/bind'</code> 注入（命令与 <code>rebind-gpu.sh</code> 相同）；</li>
+</ul>
+</li>
+<li>
+<p>若 U-Boot 停在 prompt 或没进 hvisor：<code>printenv bootcmd</code>/<code>bootdelay</code>，必要时 <code>env default -a; saveenv</code>；确认 <code>hvisor_boot</code> 是第 5 分区且 <code>boot.scr</code> 存在。</p>
+</li>
+</ol>
+<h3 id="77">7.7 烧录与启动故障对照<a class="headerlink" href="#77" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>原因/处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>upgrade_tool LD</code> 看不到设备</td>
+<td>检查 USB OTG 线/口、板子供电；<code>lsusb</code> 应有 <code>2207:350b</code>；必要时 sudo</td>
+</tr>
+<tr>
+<td><code>LD</code> 显示 <code>Mode=Maskrom</code></td>
+<td>先 <code>DB</code> 好 loader（<code>flash-update-img.sh</code> 自动做），或板子 loader 损坏只能走 Maskrom</td>
+</tr>
+<tr>
+<td><code>DB</code> 报 <code>check ddr</code> / <code>check usb</code></td>
+<td>断电约 30 s 再上电重试</td>
+</tr>
+<tr>
+<td><code>UL</code> 报 <code>Test Device</code></td>
+<td>断电上电回 BootROM Maskrom 后重试，或重跑 <code>flash-update-img.sh</code></td>
+</tr>
+<tr>
+<td><code>RD</code> 失败/超时</td>
+<td>常见：<code>UF</code>/<code>UL</code> 已复位板子，不影响</td>
+</tr>
+<tr>
+<td>冷启动直接进 Maskrom、UART2 无输出</td>
+<td>loader 无 DDR init（坏 loader）；用含 <code>ddr-v1.</code> 的 loader 重烧（§7.4）</td>
+</tr>
+<tr>
+<td>串口乱码/无输出</td>
+<td>波特率 1500000 8N1，接 UART2（不是 UART5 AMP 口）</td>
+</tr>
+<tr>
+<td>烧完 update.img 后 rootfs/Android 还是旧内容</td>
+<td>正常：update.img 只含启动链；大分区用 §7.5 direct 或 dd</td>
+</tr>
+<tr>
+<td>烧完 update.img 后分区表不对</td>
+<td>GPT 由 <code>parameter.txt</code> 决定；用 §7.5 <code>--write-parameter</code> 或 direct 全量重写</td>
+</tr>
+<tr>
+<td>Android 起来后黑屏/SurfaceFlinger 崩溃循环</td>
+<td>GPU 首次 probe 失败；运行 <code>rebind-gpu.sh</code>（§7.6）</td>
+</tr>
+</tbody>
+</table>
+<hr>
 <h2 id="8-zone0-linux">8. zone0：根 Linux<a class="headerlink" href="#8-zone0-linux" title="Permanent link">#</a></h2>
 <ul>
 <li>Debian 12；rootfs ro；full-root overlay；</li>
@@ -1493,7 +1922,7 @@ lunch sysoul_x3300-userdebug
 <li>网络：zone0 管理网，zone1/zone2 的 virtio-net；</li>
 <li><strong>不在这里跑 RKLLM/Python 模型</strong>；AI 服务在 zone1。</li>
 </ul>
-<hr />
+<hr>
 <h2 id="9-zone1ai-linux">9. zone1：AI Linux<a class="headerlink" href="#9-zone1ai-linux" title="Permanent link">#</a></h2>
 <ul>
 <li>Debian 12；rootfs ro；data overlay；</li>
@@ -1567,7 +1996,7 @@ gunicorn --workers 1 --worker-class gthread --threads 4 --timeout 0 \
 <li><code>/api/status</code> 返回 <code>last_error</code>，不会假装 ready。</li>
 </ul>
 <h3 id="92-virtio-scmi">9.2 VirtIO-SCMI 配置<a class="headerlink" href="#92-virtio-scmi" title="Permanent link">#</a></h3>
-<p>SCMI 让 zone1/zone2 通过 virtio 获取时钟、复位和电源域。host 侧 hvisor-tool 暴露 <code>type: "scmi"</code> 设备，guest 侧使用 <code>arm,scmi-virtio</code>。</p>
+<p>SCMI 让 zone1/zone2 通过 virtio 获取时钟、复位和电源域。host 侧 hvisor-tool 暴露 <code>type: &quot;scmi&quot;</code> 设备，guest 侧使用 <code>arm,scmi-virtio</code>。</p>
 <p><strong>guest kernel 6.1 配置：</strong></p>
 <pre><code class="language-text">CONFIG_ARM_SCMI_PROTOCOL=y
 CONFIG_ARM_SCMI_TRANSPORT_VIRTIO=y
@@ -1624,15 +2053,15 @@ virtio_mmio@ff9c0000 {
 <ul>
 <li>zone2 GPU 的示例：<code>addr 0xffa10000</code>、<code>irq 0x66</code>、<code>clock_ids</code> 从 8 开始、<code>reset_ids</code> 从 6 开始、<code>power_ids</code> 从 3 开始；具体以 <code>hvisor-tool/examples/rk3588-aarch64/with_virtio_scmi/</code> 和 <code>hvisor/platform/aarch64/sysoul_x3300-scmi/</code> 的配置为准。</li>
 <li>zone0 侧还需在 <code>zone0.dts</code> 的 <code>hvisor_virtio_device</code>/物理资源映射中声明被暴露的时钟、复位、电源域；参考 <code>platform/aarch64/sysoul_x3300-scmi/image/dts/zone0.dts</code> 和该平台 README。</li>
-<li>验证：
-  <code>bash
-  dmesg | grep -i scmi
-  ls /sys/kernel/debug/clk
-  cat /sys/kernel/debug/clk/clk_summary
-  dmesg | grep -i rknpu</code></li>
+<li>验证：<pre><code class="language-bash">dmesg | grep -i scmi
+ls /sys/kernel/debug/clk
+cat /sys/kernel/debug/clk/clk_summary
+dmesg | grep -i rknpu
+</code></pre>
+</li>
 <li>SCMI 的虚拟 ID 必须和 guest DTS 的引用一致；不要直接把物理 clock ID 写进 guest。</li>
 </ul>
-<hr />
+<hr>
 <h2 id="10-zone2android-guest">10. zone2：Android guest<a class="headerlink" href="#10-zone2android-guest" title="Permanent link">#</a></h2>
 <h3 id="101">10.1 系统盘<a class="headerlink" href="#101" title="Permanent link">#</a></h3>
 <ul>
@@ -1643,12 +2072,12 @@ virtio_mmio@ff9c0000 {
 <h3 id="102-userdata">10.2 userdata<a class="headerlink" href="#102-userdata" title="Permanent link">#</a></h3>
 <ul>
 <li><code>zone2_data</code> 8GiB GPT，一个 <code>userdata</code>；Android 侧 <code>/data</code> 使用 <code>/dev/block/vdb1</code>，f2fs。</li>
-<li>Android vendor fstab 的 <code>/metadata</code> 使用 ext4：
-  <code>text
-  /dev/block/by-name/metadata /metadata ext4 noatime,nosuid,nodev,discard,sync wait,check,formattable,first_stage_mount</code></li>
-<li>userdata fstab 保留 f2fs 和 FBE：
-  <code>text
-  /dev/block/vdb1 /data f2fs ... latemount,wait,check,fileencryption=...,keydirectory=/metadata/vold/metadata_encryption,quota,formattable,reservedsize=128M,checkpoint=fs</code></li>
+<li>Android vendor fstab 的 <code>/metadata</code> 使用 ext4：<pre><code class="language-text">/dev/block/by-name/metadata /metadata ext4 noatime,nosuid,nodev,discard,sync wait,check,formattable,first_stage_mount
+</code></pre>
+</li>
+<li>userdata fstab 保留 f2fs 和 FBE：<pre><code class="language-text">/dev/block/vdb1 /data f2fs ... latemount,wait,check,fileencryption=...,keydirectory=/metadata/vold/metadata_encryption,quota,formattable,reservedsize=128M,checkpoint=fs
+</code></pre>
+</li>
 <li>recovery fstab 同步；SELinux 加 <code>/dev/block/vdb1</code> 和 metadata 标签；hvisor-tool zone2 暴露两个 blk。</li>
 </ul>
 <h3 id="103-android-14">10.3 Android 14<a class="headerlink" href="#103-android-14" title="Permanent link">#</a></h3>
@@ -1661,7 +2090,7 @@ virtio_mmio@ff9c0000 {
 <li><strong>userdata</strong>：独立 <code>zone2_data</code>，fstab 使用 <code>/dev/block/vdb1</code>，f2fs + FBE。</li>
 <li>构建脚本：<code>program/build/run-android.sh</code>；镜像装配：<code>program/build/update-android-zone2.sh</code>；静态检查：<code>program/build/preflight.py</code>。</li>
 </ul>
-<hr />
+<hr>
 <h2 id="11-rt-thread-amp">11. RT-Thread AMP<a class="headerlink" href="#11-rt-thread-amp" title="Permanent link">#</a></h2>
 <ul>
 <li>MCU：PMU Cortex-M0；</li>
@@ -1672,7 +2101,7 @@ virtio_mmio@ff9c0000 {
 <li>启动日志应出现 <code>Handle standalone: 'mcu' at 0x07b00000</code>；</li>
 <li>若 UART 无输出：检查 <code>CONFIG_AMP</code>、<code>amp</code> 分区、UART5 引脚/时钟/波特率。</li>
 </ul>
-<hr />
+<hr>
 <h2 id="12-web-api">12. Web 与 API<a class="headerlink" href="#12-web-api" title="Permanent link">#</a></h2>
 <ul>
 <li>前端：<code>public/</code> 原生 HTML/CSS/JS，浅色、低装饰；Flask 静态服务；</li>
@@ -1770,8 +2199,8 @@ virtio_mmio@ff9c0000 {
 <tr>
 <td><code>/api/chat</code></td>
 <td>POST</td>
-<td><code>{"question":"..."}</code></td>
-<td>SSE <code>data: {"token":"..."}</code> + <code>[DONE]</code></td>
+<td><code>{&quot;question&quot;:&quot;...&quot;}</code></td>
+<td>SSE <code>data: {&quot;token&quot;:&quot;...&quot;}</code> + <code>[DONE]</code></td>
 <td>一问一答；参数固定在服务端</td>
 </tr>
 <tr>
@@ -1802,7 +2231,7 @@ virtio_mmio@ff9c0000 {
 <li><code>rkllm-web/screenshots/portrait.png</code></li>
 <li><code>rkllm-web/screenshots/landscape.png</code></li>
 </ul>
-<hr />
+<hr>
 <h2 id="13_1">13. 升级、回滚与恢复<a class="headerlink" href="#13_1" title="Permanent link">#</a></h2>
 <h3 id="131-hvisor_boot">13.1 hvisor_boot<a class="headerlink" href="#131-hvisor_boot" title="Permanent link">#</a></h3>
 <ul>
@@ -1830,7 +2259,14 @@ virtio_mmio@ff9c0000 {
 <li>可从 hvisor_boot 备份或外部介质加载；</li>
 <li>旧环境变量可能覆盖 bootcmd/bootdelay，必要时 <code>env default -a; saveenv</code>。</li>
 </ul>
-<hr />
+<h3 id="135-bootloader-loader-maskrom">13.5 Bootloader / 整板恢复（Loader 与 Maskrom）<a class="headerlink" href="#135-bootloader-loader-maskrom" title="Permanent link">#</a></h3>
+<ul>
+<li>板子起不来/冷启动进 Maskrom：用 <code>program/build/flash-update-img.sh</code>（自动处理 Loader/Maskrom 并校验 loader），或按 §7.4 手动 <code>DB</code> + <code>UF</code>；需要连 rootfs/Android 一起恢复时用 <code>flash-full-deploy.sh</code>（§7.5）。</li>
+<li>只换 eMMC loader：Loader 模式下 <code>upgrade_tool UL deploy/bootloader/MiniLoaderAll.bin</code>；Maskrom 下先 <code>DB</code> 再 <code>UL</code>。写入前必须确认 loader ≥ 400,000 B 且含 <code>ddr-v1.</code>（坏的 358,848 B loader 会让板子冷启动直接回 Maskrom）。</li>
+<li>U-Boot 环境覆盖导致不进 hvisor：5 秒内进 prompt 执行 <code>env default -a; saveenv</code>。</li>
+<li>更新前备份 <code>hvisor_boot</code> 到 <code>zone0_data/backup/</code>，失败时可用 dpkg/直刷回退。</li>
+</ul>
+<hr>
 <h2 id="14">14. 故障排查<a class="headerlink" href="#14" title="Permanent link">#</a></h2>
 <table>
 <thead>
@@ -1841,20 +2277,36 @@ virtio_mmio@ff9c0000 {
 </thead>
 <tbody>
 <tr>
+<td><code>upgrade_tool LD</code> 看不到设备</td>
+<td>USB OTG 线/口、供电；<code>lsusb</code> 应有 <code>2207:350b</code></td>
+</tr>
+<tr>
+<td>烧录后冷启动进 Maskrom、UART2 无输出</td>
+<td>loader 缺 DDR init（<code>ddr-v1.</code>）；用 510,400 B 好 loader 重烧（§7.4）</td>
+</tr>
+<tr>
+<td>烧录 <code>DB</code> 报 <code>check ddr</code>/<code>check usb</code></td>
+<td>断电约 30 s 再上电重试</td>
+</tr>
+<tr>
+<td>烧录 <code>UL</code> 报 <code>Test Device</code></td>
+<td>断电上电回 BootROM Maskrom 后重试</td>
+</tr>
+<tr>
 <td>U-Boot 不进 hvisor</td>
 <td>boot.scr 路径、ext4 读取、bootcmd、环境变量</td>
 </tr>
 <tr>
 <td>hvisor 启动后 zone0 挂起</td>
-<td>kernel/DTB 地址、hvisor_boot 文件、串口</td>
+<td>kernel/DTB/initramfs 地址（0x21000000/0x21400000/0x24000000）、hvisor_boot 文件、串口</td>
 </tr>
 <tr>
 <td>zone1 起不来</td>
 <td>hvisor-tool、内存/CPU、virtio/SCMI、kernel/DTB</td>
 </tr>
 <tr>
-<td>Android 起不来</td>
-<td>vda/vdb、嵌套 GPT、boot_devices、super、SELinux</td>
+<td>Android 起不来 / SurfaceFlinger 崩溃循环</td>
+<td>先看是否 GPU 首次 probe 失败（<code>Failed to soft-reset GPU</code>）；运行 <code>rebind-gpu.sh</code>（§7.6）</td>
 </tr>
 <tr>
 <td>Android 挂载 /data 失败</td>
@@ -1878,7 +2330,7 @@ virtio_mmio@ff9c0000 {
 </tr>
 </tbody>
 </table>
-<hr />
+<hr>
 <h2 id="15">15. 已知限制<a class="headerlink" href="#15" title="Permanent link">#</a></h2>
 <table>
 <thead>
@@ -1888,6 +2340,18 @@ virtio_mmio@ff9c0000 {
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>MiniLoaderAll</td>
+<td>必须含 rkbin DDR init（<code>ddr-v1.</code>，≥ 400,000 B）；2026-12-29 的 358,848 B 坏 loader 已废弃</td>
+</tr>
+<tr>
+<td>zone2 GPU 首次 probe</td>
+<td>冷启动可能失败导致 SurfaceFlinger 崩溃循环；用 <code>program/build/rebind-gpu.sh</code> 临时绕过（§7.6）</td>
+</tr>
+<tr>
+<td>zone2 wakelock 服务</td>
+<td>新 vendor <code>init.rk30board.rc</code> 已 import <code>init.sysoul.rc</code>；若仍被 SELinux 拒绝，可在 zone2 console 用 <code>su 0</code> 手动设置旋转/亮度/wake_lock</td>
+</tr>
 <tr>
 <td>Android 14 / GKI 镜像</td>
 <td>当前系统使用；GKI split boot、non-A/B、preflight 通过</td>
@@ -1930,7 +2394,7 @@ virtio_mmio@ff9c0000 {
 </tr>
 </tbody>
 </table>
-<hr />
+<hr>
 <h2 id="16">16. 附录<a class="headerlink" href="#16" title="Permanent link">#</a></h2>
 <h3 id="161">16.1 分区名<a class="headerlink" href="#161" title="Permanent link">#</a></h3>
 <p><code>security</code>、<code>uboot</code>、<code>trust</code>、<code>misc</code>、<code>hvisor_boot</code>、<code>amp</code>、<code>zone0_rootfs</code>、<code>zone0_data</code>、<code>zone1_rootfs</code>、<code>zone1_data</code>、<code>zone2_android</code>、<code>zone2_data</code>。</p>
@@ -1972,6 +2436,22 @@ virtio_mmio@ff9c0000 {
 <td><code>out/final/Image/amp.img</code></td>
 </tr>
 <tr>
+<td>flash-update-img.sh</td>
+<td><code>program/build/flash-update-img.sh</code>（烧 update.img，§7.4）</td>
+</tr>
+<tr>
+<td>flash-full-deploy.sh</td>
+<td><code>program/build/flash-full-deploy.sh</code>（direct 分区烧录，§7.5）</td>
+</tr>
+<tr>
+<td>rebind-gpu.sh</td>
+<td><code>program/build/rebind-gpu.sh</code>（zone2 GPU 首次 probe 失败绕过，§7.6）</td>
+</tr>
+<tr>
+<td>prune-android-out.sh</td>
+<td><code>program/build/prune-android-out.sh</code>（裁剪 android-out 中间产物）</td>
+</tr>
+<tr>
 <td>MiniCPM4</td>
 <td><code>zone1_data/models/MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm</code></td>
 </tr>
@@ -1988,6 +2468,8 @@ virtio_mmio@ff9c0000 {
 <h3 id="163">16.3 部署检查清单<a class="headerlink" href="#163" title="Permanent link">#</a></h3>
 <ul>
 <li>[ ] eMMC GPT 分区与 §4 一致；</li>
+<li>[ ] <code>update.img</code> md5 与 SFI 8 个条目校验通过；loader ≥ 400,000 B 且含 <code>ddr-v1.</code>；</li>
+<li>[ ] 烧录后 UART2 从 U-Boot → hvisor → zone0 正常启动（冷启动不再回 Maskrom）；</li>
 <li>[ ] bootloader/hvisor_boot/amp 写入；</li>
 <li>[ ] zone0/zone1 rootfs ro + data；</li>
 <li>[ ] zone2 系统盘 nested GPT（无 userdata）；</li>
@@ -1995,19 +2477,21 @@ virtio_mmio@ff9c0000 {
 <li>[ ] fstab <code>/dev/block/vdb1</code>、SELinux 标签、recovery fstab；</li>
 <li>[ ] hvisor-tool zone2 两个 blk；</li>
 <li>[ ] AMP U-Boot 配置与 UART5；</li>
+<li>[ ] zone2 GPU 首次 probe 失败时执行 <code>rebind-gpu.sh</code>，<code>sys.boot_completed=1</code>；</li>
 <li>[ ] <code>/api/status</code> 与真实 tok/s；</li>
 <li>[ ] 升级/回滚路径演练。</li>
 </ul>
-<hr />
+<hr>
 <h2 id="17">17. 端到端操作流程<a class="headerlink" href="#17" title="Permanent link">#</a></h2>
 <blockquote>
-<p>这一章把 §1–§16 串成“照着做”的顺序。命令中的 <code>&lt;SDK&gt;</code>、<code>&lt;ANDROID_SDK&gt;</code>、<code>&lt;hvisor_boot_part&gt;</code>、IP 和分区名都要按现场替换。所有示例都不包含真实密钥、密码、序列号。</p>
+<p>这一章把 §1–§16 串成“照着做”的顺序。命令中的 <code>&lt;SDK&gt;</code>、<code>&lt;ANDROID_SDK&gt;</code>、IP 和分区名都要按现场替换（当前 <code>boot.scr</code> 使用 <code>hvisor_boot</code>=GPT 第 5 分区）。所有示例都不包含真实密钥、密码、序列号。</p>
 </blockquote>
-<h3 id="171-sdk-origin">17.1 准备主机、目录与 <code>sdk_origin</code><a class="headerlink" href="#171-sdk-origin" title="Permanent link">#</a></h3>
+<h3 id="171-sdk_origin">17.1 准备主机、目录与 <code>sdk_origin</code><a class="headerlink" href="#171-sdk_origin" title="Permanent link">#</a></h3>
 <p><strong>目标机</strong>：RK3588 板卡、128GB eMMC、串口（UART2）、USB OTG；主机与板卡在同一网段，主机示例 IP <code>192.168.255.1</code>。</p>
 <p><strong>主机依赖</strong>：只需要 Docker、Git、<code>fuse-overlayfs</code>（或可用的 <code>sudo mount -t overlay</code>）以及串口/烧录工具。Rust、ARM GCC、<code>arm-none-eabi</code> GCC、<code>scons</code>、Python 2.7/3、<code>7z</code>、<code>debugfs</code>、打包工具都在 <code>program/build/Dockerfile</code> 构建的统一镜像 <code>hvisor-builder:22.04</code> 内，<strong>不挂载宿主机工具链</strong>。</p>
 <pre><code class="language-bash">sudo apt install -y git docker.io fuse-overlayfs \
-  picocom minicom android-tools-adb android-tools-fastboot</code></pre>
+  picocom minicom sshpass android-tools-adb android-tools-fastboot
+</code></pre>
 <p><strong>目录布局</strong>（与 <code>program/build/*.sh</code> 的默认路径一致；可用 <code>HAIER</code>/<code>SDK</code>/<code>ANDROID_SDK</code>/<code>SDK_ORIGIN</code>/<code>OUT</code>/<code>ANDROID_OUT</code>/<code>ARCHIVE</code>/<code>IMAGE</code> 覆盖）：</p>
 <pre><code class="language-text">~/data/haier/
 ├── program/                         # 本仓库（构建脚本与板级文件）
@@ -2019,27 +2503,31 @@ virtio_mmio@ff9c0000 {
 │   ├── android14/                   # Rockchip_Android14.0_SDK_RELEASE.tar.gz00..20 + md5sum.txt
 │   └── prebuilt-inputs.zip          # librkllmrt.so、RKLLM 模型、zone1-python/
 ├── hvisor/                          # 下一步从 luanlai/haier 分支克隆
-└── linux61_sdk/ android14_sdk/ out/ android-out/ deploy/   # 由脚本生成</code></pre>
+└── linux61_sdk/ android14_sdk/ out/ android-out/ deploy/   # 由脚本生成
+</code></pre>
 <p><code>sdk_origin/prebuilt-inputs.zip</code> 只包含：</p>
 <pre><code class="language-text">librkllmrt.so
 MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm
-zone1-python/</code></pre>
+zone1-python/
+</code></pre>
 <p><code>trust.img</code>、<code>MiniLoaderAll.bin</code> 和 <code>amp.img</code> 不在 zip 中，由编译阶段从 Linux SDK 的 <code>rkbin</code>、U-Boot SPL（保留 SDK/rkbin 的 DDR/usbplug）和 RT-Thread 源码生成。</p>
-<h3 id="172-hvisor-clone">17.2 克隆 hvisor（<code>luanlai/haier</code> 分支）<a class="headerlink" href="#172-hvisor-clone" title="Permanent link">#</a></h3>
+<h3 id="172-hvisorluanlaihaier">17.2 克隆 hvisor（<code>luanlai/haier</code> 分支）<a class="headerlink" href="#172-hvisorluanlaihaier" title="Permanent link">#</a></h3>
 <pre><code class="language-bash">cd ~/data/haier
 git clone --recurse-submodules -b luanlai/haier \
   git@github.com:agicy/hvisor.git hvisor
 cd hvisor
 git checkout e92d73aef24cfd77401bceb8542589a6afc3d6ab
-git submodule update --init --recursive</code></pre>
+git submodule update --init --recursive
+</code></pre>
 <ul>
 <li>仓库：<code>git@github.com:agicy/hvisor.git</code>（也可用 <code>https://github.com/agicy/hvisor.git</code>）；分支 <code>luanlai/haier</code>，当前验证提交 <code>e92d73aef24cfd77401bceb8542589a6afc3d6ab</code>；</li>
 <li><code>hvisor-tool</code> 已包含在 monorepo 内，<code>hvisor-tool/common/third_party/cJSON</code> 是必需子模块；</li>
 <li>后续脚本默认读取 <code>~/data/haier/hvisor</code>（<code>HV</code> 可覆盖），板级配置在 <code>platform/aarch64/sysoul_x3300/</code>。</li>
 </ul>
-<h3 id="173-extract-sdks">17.3 解压 SDK 并刷入板级文件<a class="headerlink" href="#173-extract-sdks" title="Permanent link">#</a></h3>
+<h3 id="173-sdk">17.3 解压 SDK 并刷入板级文件<a class="headerlink" href="#173-sdk" title="Permanent link">#</a></h3>
 <pre><code class="language-bash">cd ~/data/haier
-./program/build/extract-sdks.sh</code></pre>
+./program/build/extract-sdks.sh
+</code></pre>
 <p>脚本在 <code>hvisor-builder:22.04</code> 内完成（镜像不存在时会自动 <code>docker build</code>）：</p>
 <ol>
 <li>校验 <code>sdk_origin</code> 下的 md5；</li>
@@ -2048,41 +2536,48 @@ git submodule update --init --recursive</code></pre>
 <li>宿主机侧运行 <code>program/sdk-patches/apply.sh</code>，把 sysoul_x3300 的 DTS/defconfig/product 文件刷入两个 SDK（<code>APPLY=0</code> 可跳过）。</li>
 </ol>
 <p>要求 <code>linux61_sdk/</code> 和 <code>android14_sdk/</code> 目标目录不存在或为空，否则脚本拒绝覆盖。产物为 <code>linux61_sdk/</code> 与 <code>android14_sdk/</code>。</p>
-<h3 id="174-fetch-inputs">17.4 准备预编译输入<a class="headerlink" href="#174-fetch-inputs" title="Permanent link">#</a></h3>
+<h3 id="174">17.4 准备预编译输入<a class="headerlink" href="#174" title="Permanent link">#</a></h3>
 <pre><code class="language-bash">cd ~/data/haier
-./program/build/fetch-inputs.sh</code></pre>
+./program/build/fetch-inputs.sh
+</code></pre>
 <p>同样在 <code>hvisor-builder:22.04</code> 内执行，宿主机不需要 Python/unzip/pip：</p>
 <ul>
 <li>从 <code>sdk_origin/prebuilt-inputs.zip</code> 解出到 <code>out/model/</code>、<code>out/rkllm/librkllmrt.so</code>、<code>out/rootfs/zone1-python/</code>；</li>
 <li>复制 <code>program/inputs/parameter.txt</code> 到 <code>out/final/Image/parameter.txt</code> 和 <code>out/final/parameter.txt</code>；</li>
 <li>输入已存在时自动复用；可用 <code>PREBUILT_ZIP</code> 指定其他 zip，或用 <code>MODEL_URL</code>/<code>RKLLM_URL</code> 下载，<code>PY_REFRESH=1</code> 会在容器内用 pip 重建 zone1 Python payload。</li>
 </ul>
-<h3 id="175-run-linux">17.5 编译 Linux / hvisor / U-Boot / DTB / AMP<a class="headerlink" href="#175-run-linux" title="Permanent link">#</a></h3>
+<h3 id="175-linux-hvisor-u-boot-dtb-amp">17.5 编译 Linux / hvisor / U-Boot / DTB / AMP<a class="headerlink" href="#175-linux-hvisor-u-boot-dtb-amp" title="Permanent link">#</a></h3>
 <pre><code class="language-bash">cd ~/data/haier
-./program/build/run.sh</code></pre>
+./program/build/run.sh
+</code></pre>
 <ul>
 <li>Linux SDK 通过宿主机 overlay 挂载（写操作只落 <code>program/build/overlay/upper</code>，lower SDK 不变）；<code>hvisor</code> 仓库可写，产物写入 <code>out/</code>；</li>
 <li>使用镜像内 <code>nightly-2026-11-01</code> Rust 工具链（<code>rust-src</code>/<code>llvm-tools-preview</code>/<code>cargo-binutils</code>）、Linux SDK prebuilt AArch64 GCC、镜像内 <code>arm-none-eabi</code> GCC 与 <code>scons</code>；</li>
-<li>主要产物：<ul>
+<li>主要产物：
+<ul>
 <li><code>out/boot/</code>：<code>hvisor.bin</code>、<code>Image</code>、<code>sysoul_iron.dtb</code>、<code>zone0.dtb</code>、<code>zone1-linux-npu.dtb</code>、<code>zone2-android.dtb</code>、<code>rk3588-sysoul_x3300.dtb</code>、<code>boot.cmd</code>、<code>boot.scr</code>、<code>uboot.img</code>（4 MiB 双份 U-Boot FIT）；</li>
 <li><code>out/hvisor-tool/</code>：<code>hvisor</code>、<code>hvisor.ko</code>；</li>
 <li><code>out/final/Image/</code>：<code>trust.img</code>、<code>MiniLoaderAll.bin</code>、<code>amp.img</code>（分别由 <code>trust_merger</code>、U-Boot SPL（保留 SDK/rkbin 的 DDR/usbplug）+ <code>boot_merger</code>、SDK RT-Thread <code>scons</code> 生成）；</li>
 <li><code>out/model/</code>、<code>out/network/</code>。</li>
-</ul></li>
 </ul>
+</li>
+</ul>
+<p><code>MiniLoaderAll.bin</code> 必须包含 rkbin DDR init firmware（≥ 400,000 B 且含 <code>ddr-v1.</code>，当前 510,400 B）；构建脚本不再传 <code>--tpl</code>，<code>preflight.py</code> 会校验，坏的 358,848 B 版本会在烧录时被拒绝。</p>
 <p><code>run.sh</code> 只负责编译，不打包；打包统一由 <code>package.sh</code> 完成。</p>
-<h3 id="176-run-android">17.6 编译 Android 14 GKI<a class="headerlink" href="#176-run-android" title="Permanent link">#</a></h3>
+<h3 id="176-android-14-gki">17.6 编译 Android 14 GKI<a class="headerlink" href="#176-android-14-gki" title="Permanent link">#</a></h3>
 <pre><code class="language-bash">cd ~/data/haier
-./program/build/run-android.sh</code></pre>
+./program/build/run-android.sh
+</code></pre>
 <ul>
 <li>Android 14 SDK 通过 <code>android-out/overlay</code> 挂载；构建输出在 <code>android-out/out/target/product/sysoul_x3300/</code>，最终镜像也会复制到 <code>android-out/rockdev/Image-sysoul_x3300/</code>；</li>
 <li>默认执行 <code>lunch sysoul_x3300-userdebug</code> 和 <code>./build.sh -AKC -d rk3588-sysoul_x3300 -J$(nproc)</code>（可用 <code>ANDROID_BUILD_ARGS</code> 覆盖；不带 <code>-u</code>，烧录用 <code>update.img</code> 由打包阶段用 Linux U-Boot/MiniLoaderAll 生成）；默认 <code>SKIP_ABI_CHECKS=true</code>；</li>
 <li>产物：<code>boot.img</code>、<code>init_boot.img</code>、<code>vendor_boot.img</code>、<code>super.img</code>、<code>dtbo.img</code>、<code>vbmeta.img</code>、<code>baseparameter.img</code>、<code>kernel</code>、<code>resource.img</code>、<code>parameter.txt</code> 等；<code>recovery.img</code> 不写入 zone2 系统盘；</li>
 <li>脚本会安装 zone2 模块列表（含 <code>phy-rockchip-inno-usb2.ko</code> 等），并在构建后检查 Bluetooth/WiFi feature XML、wakelock 服务文件以及 <code>init.rk30board.rc</code> 对 <code>init.sysoul.rc</code> 的 import（否则服务不会执行）；</li>
 </ul>
-<h3 id="177-package">17.7 打包并检查烧录文件<a class="headerlink" href="#177-package" title="Permanent link">#</a></h3>
+<h3 id="177">17.7 打包并检查烧录文件<a class="headerlink" href="#177" title="Permanent link">#</a></h3>
 <pre><code class="language-bash">cd ~/data/haier
-./program/build/package.sh</code></pre>
+./program/build/package.sh
+</code></pre>
 <p><code>package.sh</code> 在容器内依次执行：</p>
 <ol>
 <li><code>make-disk-images.sh</code>：从零创建 <code>zone0_data.img</code>（8 GiB ext4）、<code>zone1_data.img</code>（16 GiB ext4）、<code>zone2_data.img</code>（8 GiB GPT <code>userdata</code>）、<code>zone2_android.img</code>（8 GiB 嵌套 GPT）；</li>
@@ -2100,59 +2595,61 @@ git submodule update --init --recursive</code></pre>
 ├── package-file
 ├── checksums.sha256 / direct-checksums.sha256 / checksums.all.sha256
 ├── direct-sizes.txt
-└── preflight.log</code></pre>
+└── preflight.log
+</code></pre>
+<p>烧录脚本在 <code>program/build/</code>：<code>flash-update-img.sh</code>（烧 update.img，§7.4）、<code>flash-full-deploy.sh</code>（direct 分区烧录，§7.5）、<code>rebind-gpu.sh</code>（Android GPU 首次 probe 失败绕过，§7.6）。磁盘紧张时用 <code>program/build/prune-android-out.sh</code> 裁剪 <code>android-out/</code>（默认 dry-run，<code>--apply</code> 才删除；保留 <code>package.sh</code>/<code>preflight.py</code> 必需的最小集）。</p>
 <p>检查：</p>
 <pre><code class="language-bash">tail -n 60 ~/data/haier/deploy/preflight.log
-(cd ~/data/haier/deploy &amp;&amp; sha256sum -c checksums.all.sha256)</code></pre>
+(cd ~/data/haier/deploy &amp;&amp; sha256sum -c checksums.all.sha256)
+</code></pre>
 <p><code>preflight.log</code> 应显示 <code>PREFLIGHT: ... 0 failures</code>，并覆盖 <code>update.img</code> 解包、<code>boot.cmd</code>、<code>parameter.txt</code>、rootfs 与 initrd 窗口、zone2 vendor ramdisk 模块（含 USB2 PHY）、non-A/B super 与 metadata ext4、Android feature/wakelock、DTB PWM/dclk、virtio IRQ、blk 分区标签、内核 vermagic 等检查。</p>
 <h3 id="178">17.8 烧写<a class="headerlink" href="#178" title="Permanent link">#</a></h3>
-<p>可烧录文件由 <code>package.sh</code> 生成在 <code>~/data/haier/deploy/</code>。</p>
-<p><strong>整包 / 最小 update.img</strong>（bootloader + hvisor_boot + amp）：</p>
-<pre><code class="language-bash">cd ~/data/haier/deploy
-upgrade_tool ld                 # 列出设备
-upgrade_tool uf update.img      # 烧写最小 update.img</code></pre>
-<p>或进 loader/Maskrom 后按分区写入：</p>
-<pre><code class="language-bash">upgrade_tool db bootloader/MiniLoaderAll.bin
-upgrade_tool di -p parameter.txt</code></pre>
-<p><strong>其余分区直刷</strong>（<code>deploy/direct/</code>）：</p>
-<pre><code class="language-bash">cd ~/data/haier/deploy/direct
-# 以 by-partlabel 为例；设备名按 lsblk 替换
-sudo dd if=zone0_rootfs.img of=/dev/disk/by-partlabel/zone0_rootfs bs=4M conv=fsync
-sudo dd if=zone0_data.img   of=/dev/disk/by-partlabel/zone0_data   bs=4M conv=fsync
-sudo dd if=zone1_rootfs.img of=/dev/disk/by-partlabel/zone1_rootfs bs=4M conv=fsync
-sudo dd if=zone1_data.img   of=/dev/disk/by-partlabel/zone1_data   bs=4M conv=fsync
-sudo dd if=zone2_android.img of=/dev/disk/by-partlabel/zone2_android bs=4M conv=fsync
-sudo dd if=zone2_data.img    of=/dev/disk/by-partlabel/zone2_data    bs=4M conv=fsync
-sync</code></pre>
-<ul>
-<li>也可用 <code>upgrade_tool wl &lt;start_sector&gt; &lt;image&gt;</code> 或 <code>rkdeveloptool wl</code>；</li>
-<li>烧完执行 <code>sgdisk -p</code>/<code>lsblk -f</code> 检查 GPT 和文件系统；</li>
-<li><code>zone2_data</code> 首次由 Android 格式化，host 侧不要预格式化；</li>
-<li>需要单独恢复 bootloader 时使用 <code>deploy/bootloader/</code> 下的 <code>MiniLoaderAll.bin</code>、<code>trust.img</code>、<code>uboot.img</code>。</li>
-</ul>
+<p>完整的烧录流程（制品校验、Loader/Maskrom 模式、update.img 与 direct 两条路径、故障对照）见 <strong>§7</strong>。速查：</p>
+<p><strong>只烧 update.img（最小整包：loader + GPT + trust/uboot/misc + hvisor_boot + amp）</strong>：</p>
+<pre><code class="language-bash">cd ~/data/haier/program/build
+./flash-update-img.sh --dry-run     # 校验 md5/SFI/loader，打印命令
+./flash-update-img.sh               # Loader 直接 UF；Maskrom 先 DB loader 再 UF
+</code></pre>
+<p>手动等价（Maskrom 先 <code>DB</code> 好 loader）见 §7.4。</p>
+<p><strong>direct 全量分区（11 个分区 + loader）</strong>：</p>
+<pre><code class="language-bash">cd ~/data/haier/program/build
+./flash-full-deploy.sh --dry-run
+./flash-full-deploy.sh                # 全新 eMMC/GPT 不匹配时加 --write-parameter
+</code></pre>
+<p>手动 <code>WL</code>/<code>UL</code> 列表见 §7.5；也可在 root Linux 内按 <code>by-partlabel</code> 用 <code>dd</code> 写六个大盘。<strong>不要</strong>用坏 loader（358,848 B）烧录；脚本会拒绝它。烧完执行冷启动并看 UART2 日志（§7.6、§17.9）。</p>
 <h3 id="179-bootscr-5">17.9 启动：boot.scr + 5 秒打断<a class="headerlink" href="#179-bootscr-5" title="Permanent link">#</a></h3>
 <ol>
 <li>串口接 UART2，1500000 8N1；上电。</li>
-<li>U-Boot 打印 <code>Hit any key to stop autoboot: 5</code>：</li>
-</ol>
-<p>- 需要维护：5 秒内按键进 prompt； - 不打断：执行 <code>bootcmd</code>，读取 <code>boot.scr</code>。</p>
-<ol>
+<li>U-Boot 打印 <code>Hit any key to stop autoboot: 5</code>：
+<ul>
+<li>需要维护：5 秒内按键进 prompt；</li>
+<li>不打断：执行 <code>bootcmd</code>，读取 <code>boot.scr</code>。</li>
+</ul>
+</li>
 <li>默认 <code>bootcmd</code>：</li>
 </ol>
-<pre><code class="language-text">ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x43000000 boot.scr; source 0x43000000</code></pre>
-<ol>
-<li><code>boot.scr</code> 加载并执行：</li>
+<pre><code class="language-text">ext4load mmc 0:5 0x43000000 boot.scr; source 0x43000000
+</code></pre>
+<ol start="4">
+<li><code>boot.scr</code> 加载并执行（<code>hvisor_boot</code> 为 GPT 第 5 分区）：</li>
 </ol>
-<pre><code class="language-text">ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x500000 hvisor.bin
-ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x400000 board.dtb
-ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x20000000 zone0.dtb
-ext4load mmc 0:&lt;hvisor_boot_part&gt; 0x20400000 Image
-bootm 0x500000 - 0x400000</code></pre>
-<ol>
+<pre><code class="language-text">ext4load mmc 0:5 0x500000 hvisor.bin
+ext4load mmc 0:5 0x400000 sysoul_iron.dtb
+ext4load mmc 0:5 0x21000000 zone0.dtb
+ext4load mmc 0:5 0x21400000 Image
+ext4load mmc 0:5 0x24000000 zone0-initramfs.cpio.gz
+bootm 0x500000 - 0x400000
+</code></pre>
+<ol start="5">
 <li>看到 hvisor 日志、zone0 内核启动、登录提示。</li>
-<li>若没进 hvisor：</li>
+<li>若没进 hvisor：
+<ul>
+<li>确认 <code>hvisor_boot</code> 分区号、ext4/FAT 读取；</li>
+<li><code>printenv bootcmd</code>/<code>bootdelay</code>；</li>
+<li>旧环境变量用 <code>env default -a; saveenv</code> 清掉。</li>
+</ul>
+</li>
 </ol>
-<p>- 确认 <code>hvisor_boot</code> 分区号、ext4/FAT 读取； - <code>printenv bootcmd</code>/<code>bootdelay</code>； - 旧环境变量用 <code>env default -a; saveenv</code> 清掉。</p>
 <h3 id="1710-root-linux-zone">17.10 root Linux 内启动两个 zone<a class="headerlink" href="#1710-root-linux-zone" title="Permanent link">#</a></h3>
 <p>正常启动由 zone0 rootfs 内的 systemd 服务自动完成：</p>
 <ul>
@@ -2173,12 +2670,14 @@ nohup ./hvisor virtio start ./configs/zones-npu-android.json \
 # virtio 就绪后启动两个 guest
 ./hvisor zone start ./configs/zone1-linux-npu.json
 ./hvisor zone start ./configs/zone2-android.json
-./hvisor zone list</code></pre>
+./hvisor zone list
+</code></pre>
 <ul>
 <li><code>zones-npu-android.json</code> 是 virtio 后端设备/内存配置；<code>zone1-linux-npu.json</code> 和 <code>zone2-android.json</code> 是各自 zone 配置；</li>
 <li><code>virtio start</code> 必须先于 <code>zone start</code>；</li>
 <li>控制台日志由 <code>wait-virtio-ready.sh</code> 导出到 <code>/var/log/hvisor/zone1-console.log</code> 和 <code>/var/log/hvisor/zone2-console.log</code>；</li>
-<li>停 zone：<code>/opt/hvisor/hvisor zone shutdown -id 2</code>、<code>/opt/hvisor/hvisor zone shutdown -id 1</code>。</li>
+<li>停 zone：<code>/opt/hvisor/hvisor zone shutdown -id 2</code>、<code>/opt/hvisor/hvisor zone shutdown -id 1</code>；</li>
+<li>zone2 启动后若 SurfaceFlinger 崩溃循环、<code>sys.boot_completed</code> 为空，多半是 GPU 首次 probe 失败：在主机执行 <code>program/build/rebind-gpu.sh</code>（§7.6）。</li>
 </ul>
 <h3 id="1711-zone">17.11 三个 zone 的网络配置<a class="headerlink" href="#1711-zone" title="Permanent link">#</a></h3>
 <p><strong>拓扑：</strong></p>
@@ -2365,6 +2864,7 @@ dmesg | tail
 <h3 id="1713">17.13 一页验收清单<a class="headerlink" href="#1713" title="Permanent link">#</a></h3>
 <ul>
 <li>[ ] SDK/工具链版本固定；hvisor/hvisor-tool ABI 一致；</li>
+<li>[ ] <code>preflight.log</code> 0 failures；<code>update.img</code> md5/SFI 校验通过；loader 含 <code>ddr-v1.</code>；</li>
 <li>[ ] hvisor.bin、boot.scr、DTB、Image、zone kernel/DTB 在 hvisor_boot；</li>
 <li>[ ] GPT 分区名/偏移与 §4.2 一致；hvisor_boot ext4 可读；</li>
 <li>[ ] amp 分区/U-Boot AMP/UART5 输出；</li>
@@ -2374,12 +2874,14 @@ dmesg | tail
 <li>[ ] <code>hvisor virtio start</code> 先于 <code>hvisor zone start</code>；</li>
 <li>[ ] zone1 SCMI dmesg 正常、NPU 可用；</li>
 <li>[ ] br0/tap0/tap1、三 zone ping；</li>
+<li>[ ] zone2 GPU 首次 probe 失败时 <code>rebind-gpu.sh</code> 后 <code>sys.boot_completed=1</code>；</li>
 <li>[ ] <code>/api/status</code> ready、<code>/api/chat</code> 流式、tok/s 实测；</li>
 <li>[ ] 回滚：hvisor_boot 备份、rootfs 旧版本、userdata 备份。</li>
 </ul>
 <blockquote>
 <p>当前系统按 Android 14/GKI 维护；本文档记录当前部署配置，性能数据以实测为准。</p>
-</blockquote></article>
+</blockquote>
+</article>
     <div class="article-footer">RK3588 hvisor 多 zone 部署手册</div>
   </main>
 </div>
