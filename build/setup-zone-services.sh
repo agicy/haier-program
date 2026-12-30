@@ -40,6 +40,7 @@ debugfs_put() {
 debugfs_put "$SVC/start-zones.sh" /opt/hvisor/start-zones.sh 0100755
 debugfs_put "$SVC/wait-virtio-ready.sh" /opt/hvisor/wait-virtio-ready.sh 0100755
 debugfs_put "$SVC/set-dclk.sh" /opt/hvisor/set-dclk.sh 0100755
+debugfs_put "$SVC/gpu-rebind.sh" /opt/hvisor/gpu-rebind.sh 0100755
 debugfs_put "$CLKSET_BIN" /opt/hvisor/clkset 0100755
 
 # Keep all three scripts in the rootfs; zone1/zone2 still need their own
@@ -48,7 +49,7 @@ for z in zone0 zone1 zone2; do
     debugfs_put "$NET/$z-net.sh" "/opt/hvisor/network/$z-net.sh" 0100755
 done
 
-for unit in hvisor-virtio.service hvisor-dclk.service hvisor-zones.service zone0-net.service zone0-dhcp.service; do
+for unit in hvisor-virtio.service hvisor-dclk.service hvisor-zones.service hvisor-gpu-rebind.service zone0-net.service zone0-dhcp.service; do
     debugfs_put "$SVC/$unit" "/etc/systemd/system/$unit" 0100644
 done
 
@@ -58,7 +59,7 @@ debugfs -w -R "rm /etc/systemd/system/multi-user.target.wants/hvisor-tool.servic
 debugfs -w -R "rm /etc/systemd/system/hvisor-tool.service" \
     "$ROOTFS_IMG" >/dev/null 2>&1 || true
 
-for unit in hvisor-virtio.service hvisor-dclk.service hvisor-zones.service zone0-net.service zone0-dhcp.service; do
+for unit in hvisor-virtio.service hvisor-dclk.service hvisor-zones.service hvisor-gpu-rebind.service zone0-net.service zone0-dhcp.service; do
     debugfs -w -R "rm /etc/systemd/system/multi-user.target.wants/$unit" \
         "$ROOTFS_IMG" >/dev/null 2>&1 || true
     debugfs -w -R "symlink /etc/systemd/system/multi-user.target.wants/$unit /etc/systemd/system/$unit" \
@@ -85,16 +86,19 @@ fi
 for p in /opt/hvisor/start-zones.sh \
          /opt/hvisor/wait-virtio-ready.sh \
          /opt/hvisor/set-dclk.sh \
+         /opt/hvisor/gpu-rebind.sh \
          /opt/hvisor/clkset \
          /opt/hvisor/network/zone0-net.sh \
          /etc/systemd/system/hvisor-virtio.service \
          /etc/systemd/system/hvisor-dclk.service \
          /etc/systemd/system/hvisor-zones.service \
+         /etc/systemd/system/hvisor-gpu-rebind.service \
          /etc/systemd/system/zone0-net.service \
          /etc/systemd/system/zone0-dhcp.service \
          /etc/systemd/system/multi-user.target.wants/hvisor-virtio.service \
          /etc/systemd/system/multi-user.target.wants/hvisor-dclk.service \
          /etc/systemd/system/multi-user.target.wants/hvisor-zones.service \
+         /etc/systemd/system/multi-user.target.wants/hvisor-gpu-rebind.service \
          /etc/systemd/system/multi-user.target.wants/zone0-net.service \
          /etc/systemd/system/multi-user.target.wants/zone0-dhcp.service; do
     debugfs -R "stat $p" "$ROOTFS_IMG" 2>/dev/null | grep -q "Type:" || {
@@ -114,4 +118,4 @@ if [ -f "$ZONE1_ROOTFS_IMG" ]; then
     done
 fi
 
-echo "installed split hvisor services, zone0 DHCP and zone1 DHCP connection"
+echo "installed split hvisor services (incl. GPU rebind), zone0 DHCP and zone1 DHCP connection"

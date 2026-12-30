@@ -22,11 +22,13 @@ z2=$(echo "$ptys" | sed -n 2p)
 
 mkdir -p /var/log/hvisor
 if [ -n "$z1" ]; then
+    echo "$z1" > /run/hvisor-zone1.pty
     setsid cat "$z1" > /var/log/hvisor/zone1-console.log 2>&1 < /dev/null &
 else
     echo "wait-virtio-ready: zone1 console pty not found" >&2
 fi
 if [ -n "$z2" ]; then
+    echo "$z2" > /run/hvisor-zone2.pty
     setsid cat "$z2" > /var/log/hvisor/zone2-console.log 2>&1 < /dev/null &
 else
     echo "wait-virtio-ready: zone2 console pty not found" >&2

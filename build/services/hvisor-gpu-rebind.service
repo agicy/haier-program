@@ -1,0 +1,13 @@
+[Unit]
+Description=Rebind zone2 Mali GPU after the early probe failure
+After=hvisor-virtio.service hvisor-zones.service
+Requires=hvisor-virtio.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/hvisor/gpu-rebind.sh
+TimeoutStartSec=240
+
+[Install]
+WantedBy=multi-user.target

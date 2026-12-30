@@ -309,6 +309,7 @@ article img { max-width: 100%; height: auto; display: block; margin: 18px auto; 
 <li><a href="#101">10.1 系统盘</a></li>
 <li><a href="#102-userdata">10.2 userdata</a></li>
 <li><a href="#103-android-14">10.3 Android 14</a></li>
+<li><a href="#104-zone2-gpu-probe-rebind">10.4 zone2 GPU 首次 probe 失败与自动 rebind</a></li>
 </ul>
 </li>
 <li><a href="#11-rt-thread-amp">11. RT-Thread AMP</a></li>
@@ -1851,15 +1852,14 @@ sync
 <p>Android 验证：<code>/var/log/hvisor/zone2-console.log</code>（在 zone0 上），等 <code>sys.boot_completed=1</code>；</p>
 </li>
 <li>
-<p><strong>Android GPU 首次 probe 失败（已知问题）</strong>：若 zone2 日志出现 <code>Failed to soft-reset GPU</code> / <code>probe of fb000000.gpu failed</code>、SurfaceFlinger 崩溃循环、<code>sys.boot_completed</code> 为空，在主机运行：</p>
-<pre><code class="language-bash">cd ~/data/haier/program/build
+<p><strong>Android GPU 首次 probe 失败（已知问题，已由 zone0 服务自动处理）</strong>：zone2 冷启动时第一次 GPU probe 可能失败（zone2 日志 <code>Failed to soft-reset GPU</code> / <code>probe of fb000000.gpu failed</code>，SurfaceFlinger 崩溃循环、<code>sys.boot_completed</code> 为空）。zone0 的 <code>hvisor-gpu-rebind.service</code>（<code>/opt/hvisor/gpu-rebind.sh</code>）会在 <code>hvisor-zones.service</code> 之后自动等该失败标记出现，向 zone2 console pty（<code>/run/hvisor-zone2.pty</code>，回退 <code>/dev/pts/1</code>）注入 <code>su 0 sh -c 'echo fb000000.gpu &gt; /sys/bus/platform/drivers/mali/bind'</code>，直到日志出现 <code>Probed as mali0</code>；若 GPU 自行 probe 成功则直接退出。详见 §10.4。</p>
+<ul>
+<li>验证：<code>systemctl status hvisor-gpu-rebind.service</code>、<code>journalctl -u hvisor-gpu-rebind</code>、<code>grep -a 'Probed as mali0' /var/log/hvisor/zone2-console.log</code>；</li>
+<li>主机侧应急/手动触发（需要 zone0 SSH 可用，主机需 <code>sshpass</code>）：<pre><code class="language-bash">cd ~/data/haier/program/build
 ./rebind-gpu.sh                       # 默认 firefly@192.168.255.2；可用 ROOTLINUX_HOST/ROOTLINUX_PASS 覆盖
 </code></pre>
-<p>脚本 SSH 到 zone0，向 <code>/dev/pts/1</code>（zone2 console）注入 <code>su 0 sh -c 'echo fb000000.gpu &gt; /sys/bus/platform/drivers/mali/bind'</code>，并检查 <code>Probed as mali0</code> 与 host <code>pm_genpd_summary</code> 的 <code>gpu on/active</code>。<strong>每次冷启动需要做一次</strong>，直到构建侧修复首次 probe。</p>
-<ul>
+</li>
 <li>若 zone0 尚未配管理 IP，在 UART2 root shell 执行 <code>ip link set br0 up; ip addr replace 192.168.255.2/24 dev br0</code>；</li>
-<li><code>rebind-gpu.sh</code> 需要主机有 <code>sshpass</code>；</li>
-<li>也可手动在 zone2 console 用 <code>su 0 sh -c 'echo fb000000.gpu &gt; /sys/bus/platform/drivers/mali/bind'</code> 注入（命令与 <code>rebind-gpu.sh</code> 相同）；</li>
 </ul>
 </li>
 <li>
@@ -1921,7 +1921,7 @@ sync
 </tr>
 <tr>
 <td>Android 起来后黑屏/SurfaceFlinger 崩溃循环</td>
-<td>GPU 首次 probe 失败；运行 <code>rebind-gpu.sh</code>（§7.6）</td>
+<td>GPU 首次 probe 失败；zone0 <code>hvisor-gpu-rebind.service</code> 应已自动处理，检查 <code>systemctl status</code>/<code>journalctl</code>；必要时运行 <code>rebind-gpu.sh</code>（§7.6、§10.4）</td>
 </tr>
 </tbody>
 </table>
@@ -2101,6 +2101,40 @@ dmesg | grep -i rknpu
 <li><strong>metadata</strong>：16 MiB ext4，<code>update-android-zone2.sh</code> 预格式化；vendor ramdisk 和 vendor 分区两份 fstab 都使用 ext4。</li>
 <li><strong>userdata</strong>：独立 <code>zone2_data</code>，fstab 使用 <code>/dev/block/vdb1</code>，f2fs + FBE。</li>
 <li>构建脚本：<code>program/build/run-android.sh</code>；镜像装配：<code>program/build/update-android-zone2.sh</code>；静态检查：<code>program/build/preflight.py</code>。</li>
+</ul>
+<h3 id="104-zone2-gpu-probe-rebind">10.4 zone2 GPU 首次 probe 失败与自动 rebind<a class="headerlink" href="#104-zone2-gpu-probe-rebind" title="Permanent link">#</a></h3>
+<ul>
+<li>
+<p><strong>现象</strong>：冷启动时 zone2 内核第一次 GPU probe 失败：</p>
+<pre><code class="language-text">mali fb000000.gpu: Failed to soft-reset GPU (timed out after 500 ms), now attempting a hard reset
+mali fb000000.gpu: Late backend initialization failed error = -22
+mali: probe of fb000000.gpu failed with error -22
+</code></pre>
+<p>SurfaceFlinger 崩溃循环、<code>sys.boot_completed</code> 为空；zone0 上 <code>/sys/kernel/debug/pm_genpd/pm_genpd_summary</code> 的 <code>gpu</code> 为 <code>off-0</code>、<code>genpd:3:hvisor-pd</code> 为 <code>suspended</code>。</p>
+</li>
+<li>
+<p><strong>规避原理</strong>：稍后向 <code>/sys/bus/platform/drivers/mali/bind</code> 写一次 <code>fb000000.gpu</code>，GPU 电源域重新上电，probe 成功（<code>Probed as mali0</code>，随后 <code>Loading Mali firmware</code>），Android 约 1 分钟内完成启动（<code>sys.boot_completed=1</code>）。</p>
+</li>
+<li>
+<p><strong>自动服务</strong>：zone0 的 <code>hvisor-gpu-rebind.service</code>（<code>/opt/hvisor/gpu-rebind.sh</code>，<code>After=hvisor-virtio.service hvisor-zones.service</code>，<code>Type=oneshot</code>）：</p>
+<ol>
+<li>等 <code>/var/log/hvisor/zone2-console.log</code> 出现 <code>Probed as mali0</code>（直接成功，退出 0）或 <code>probe of fb000000.gpu failed</code>（进入注入）；</li>
+<li>向 zone2 console pty（<code>/run/hvisor-zone2.pty</code>，由 <code>wait-virtio-ready.sh</code> 写入；缺失时回退 <code>/dev/pts/1</code>）先发 Ctrl-C，再发 base64 编码的 <code>su 0 sh -c 'echo fb000000.gpu &gt; /sys/bus/platform/drivers/mali/bind'\r</code>；</li>
+<li>每 3 秒重试注入，直到日志出现 <code>Probed as mali0</code>（最多 30 次）；超时退出 1 并在 journal 留日志。</li>
+</ol>
+</li>
+<li>
+<p><strong>验证</strong>：</p>
+<pre><code class="language-bash">systemctl status hvisor-gpu-rebind.service
+journalctl -u hvisor-gpu-rebind --no-pager
+grep -a -E 'Probed as mali0|probe of fb000000.gpu failed' /var/log/hvisor/zone2-console.log
+cat /sys/kernel/debug/pm_genpd/pm_genpd_summary | grep -E '^gpu |genpd:3:hvisor-pd'
+</code></pre>
+<p>在 zone2 console（<code>/dev/pts/1</code>）注入 <code>echo BC=$(getprop sys.boot_completed)\r</code>，日志应出现 <code>BC=1</code>。</p>
+</li>
+<li>
+<p><strong>手动方式</strong>：主机侧 <code>program/build/rebind-gpu.sh</code>（SSH 到 zone0 注入同一命令并检查 <code>Probed as mali0</code> / genpd）；或直接在 zone2 console 以 <code>su 0</code> 执行该 echo。</p>
+</li>
 </ul>
 <hr>
 <h2 id="11-rt-thread-amp">11. RT-Thread AMP<a class="headerlink" href="#11-rt-thread-amp" title="Permanent link">#</a></h2>
@@ -2319,7 +2353,7 @@ dmesg | grep -i rknpu
 </tr>
 <tr>
 <td>Android 起不来 / SurfaceFlinger 崩溃循环</td>
-<td>先看是否 GPU 首次 probe 失败（<code>Failed to soft-reset GPU</code>）；运行 <code>rebind-gpu.sh</code>（§7.6）</td>
+<td>先看是否 GPU 首次 probe 失败（<code>Failed to soft-reset GPU</code>）以及 <code>hvisor-gpu-rebind.service</code> 是否成功（<code>Probed as mali0</code>）；必要时手动 <code>rebind-gpu.sh</code>（§7.6、§10.4）</td>
 </tr>
 <tr>
 <td>Android 挂载 /data 失败</td>
@@ -2359,7 +2393,7 @@ dmesg | grep -i rknpu
 </tr>
 <tr>
 <td>zone2 GPU 首次 probe</td>
-<td>冷启动可能失败导致 SurfaceFlinger 崩溃循环；用 <code>program/build/rebind-gpu.sh</code> 临时绕过（§7.6）</td>
+<td>冷启动可能失败导致 SurfaceFlinger 崩溃循环；zone0 <code>hvisor-gpu-rebind.service</code> 在启动时自动 rebind（§10.4），主机侧 <code>program/build/rebind-gpu.sh</code> 可手动触发（§7.6）</td>
 </tr>
 <tr>
 <td>zone2 wakelock 服务</td>
@@ -2458,7 +2492,15 @@ dmesg | grep -i rknpu
 </tr>
 <tr>
 <td>rebind-gpu.sh</td>
-<td><code>program/build/rebind-gpu.sh</code>（zone2 GPU 首次 probe 失败绕过，§7.6）</td>
+<td><code>program/build/rebind-gpu.sh</code>（主机侧手动 GPU rebind，§7.6）</td>
+</tr>
+<tr>
+<td>gpu-rebind.sh</td>
+<td><code>build/services/gpu-rebind.sh</code> → <code>/opt/hvisor/gpu-rebind.sh</code>（zone0 自动 GPU rebind，§10.4）</td>
+</tr>
+<tr>
+<td>hvisor-gpu-rebind.service</td>
+<td><code>build/services/hvisor-gpu-rebind.service</code> → <code>/etc/systemd/system/</code>（已 enable）</td>
 </tr>
 <tr>
 <td>prune-android-out.sh</td>
@@ -2490,7 +2532,7 @@ dmesg | grep -i rknpu
 <li>[ ] fstab <code>/dev/block/vdb1</code>、SELinux 标签、recovery fstab；</li>
 <li>[ ] hvisor-tool zone2 两个 blk；</li>
 <li>[ ] AMP U-Boot 配置与 UART5；</li>
-<li>[ ] zone2 GPU 首次 probe 失败时执行 <code>rebind-gpu.sh</code>，<code>sys.boot_completed=1</code>；</li>
+<li>[ ] <code>hvisor-gpu-rebind.service</code> 已启用；冷启动后 zone2 日志出现 <code>Probed as mali0</code> 且 <code>sys.boot_completed=1</code>；</li>
 <li>[ ] <code>/api/status</code> 与真实 tok/s；</li>
 <li>[ ] 升级/回滚路径演练。</li>
 </ul>
@@ -2691,7 +2733,7 @@ nohup ./hvisor virtio start ./configs/zones-npu-android.json \
 <li><code>virtio start</code> 必须先于 <code>zone start</code>；</li>
 <li>控制台日志由 <code>wait-virtio-ready.sh</code> 导出到 <code>/var/log/hvisor/zone1-console.log</code> 和 <code>/var/log/hvisor/zone2-console.log</code>；</li>
 <li>停 zone：<code>/opt/hvisor/hvisor zone shutdown -id 2</code>、<code>/opt/hvisor/hvisor zone shutdown -id 1</code>；</li>
-<li>zone2 启动后若 SurfaceFlinger 崩溃循环、<code>sys.boot_completed</code> 为空，多半是 GPU 首次 probe 失败：在主机执行 <code>program/build/rebind-gpu.sh</code>（§7.6）。</li>
+<li>zone2 启动后若 SurfaceFlinger 崩溃循环、<code>sys.boot_completed</code> 为空，多半是 GPU 首次 probe 失败：zone0 的 <code>hvisor-gpu-rebind.service</code> 会在启动时自动 rebind（§10.4）；也可在主机执行 <code>program/build/rebind-gpu.sh</code>（§7.6）。</li>
 </ul>
 <h3 id="1711-zone">17.11 三个 zone 的网络配置<a class="headerlink" href="#1711-zone" title="Permanent link">#</a></h3>
 <p><strong>拓扑：</strong></p>
@@ -2888,7 +2930,7 @@ dmesg | tail
 <li>[ ] <code>hvisor virtio start</code> 先于 <code>hvisor zone start</code>；</li>
 <li>[ ] zone1 SCMI dmesg 正常、NPU 可用；</li>
 <li>[ ] br0/tap0/tap1、三 zone ping；</li>
-<li>[ ] zone2 GPU 首次 probe 失败时 <code>rebind-gpu.sh</code> 后 <code>sys.boot_completed=1</code>；</li>
+<li>[ ] <code>hvisor-gpu-rebind.service</code> 在冷启动后自动 rebind 成功（<code>Probed as mali0</code>），<code>sys.boot_completed=1</code>；</li>
 <li>[ ] <code>/api/status</code> ready、<code>/api/chat</code> 流式、tok/s 实测；</li>
 <li>[ ] 回滚：hvisor_boot 备份、rootfs 旧版本、userdata 备份。</li>
 </ul>
