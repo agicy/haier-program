@@ -66,6 +66,23 @@ docker images | grep hvisor-builder
 export IMAGE=<docker images 里的实际名称:标签>   # 例如 hvisor-builder:22.04
 ```
 
+## 回收 android-out 空间
+
+Android 编译产物 `android-out/` 全量约 124 GiB，其中大部分是增量编译中间产物
+（`out/soong/.intermediates` 约 81 GiB、`symbols`、`obj`、`overlay`、宿主机
+工具链等），打包阶段和 `preflight.py` 只读取约 2.4 GiB 的成品与工具：
+
+```bash
+./prune-android-out.sh            # 默认 dry-run，只列出保留/删除清单
+./prune-android-out.sh --apply    # 确认后执行删除
+```
+
+保留项：`out/target/product/sysoul_x3300/` 下的 `boot.img`、`init_boot.img`、
+`vendor_boot.img`、`super.img`、`parameter.txt`、`kernel` 和 `vendor/` 暂存目录；
+`rockdev/Image-sysoul_x3300/` 的 `dtbo/vbmeta/baseparameter/resource.img`；
+`out/host/linux-x86/bin/` 的 `mkbootimg`、`lpdump`、`simg2img`。删除中间产物后
+`package.sh` 仍可运行，但再次编译 Android 将变成全量编译。
+
 SDK 以 host-side overlay 方式挂载：
 
 ```text
