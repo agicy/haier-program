@@ -129,20 +129,22 @@ build_linux() {
     }
     install -m 0644 "$TRUST_WORK/trust.img" "$OUT/final/Image/trust.img"
 
-    # Generate MiniLoaderAll.bin (DDR init + USB plug + this tree's TPL/SPL)
+    # Generate MiniLoaderAll.bin (rkbin DDR init + USB plug + this tree's SPL)
     # with the SDK's rkbin recipe and the U-Boot just built.
+    # Do NOT pass --tpl: on this U-Boot tpl/u-boot-tpl.bin is only the ~1 KiB
+    # tiny TPL framework, and spl.sh would replace the rkbin FlashData DDR init
+    # blob with it, producing a loader that cannot bring up DRAM.  The SDK's
+    # own mk-loader.sh uses `make.sh ... --spl` (no --tpl) for RK3588.
     local LOADER_WORK="$OUT/rkbin-loader"
     rm -rf "$LOADER_WORK"
-    mkdir -p "$LOADER_WORK/tools" "$LOADER_WORK/scripts" "$LOADER_WORK/tpl" "$LOADER_WORK/spl"
+    mkdir -p "$LOADER_WORK/tools" "$LOADER_WORK/scripts" "$LOADER_WORK/spl"
     ln -s "$SDK/rkbin/bin" "$LOADER_WORK/bin"
     install -m 0755 "$SDK/rkbin/tools/boot_merger" "$LOADER_WORK/tools/boot_merger"
     cp -f "$SDK/rkbin/RKBOOT/RK3588MINIALL.ini" "$LOADER_WORK/"
     cp -f "$UBOOT_SRC/scripts/spl.sh" "$LOADER_WORK/scripts/"
-    cp -f "$UBOOT_SRC/tpl/u-boot-tpl.bin" "$LOADER_WORK/tpl/"
     cp -f "$UBOOT_SRC/spl/u-boot-spl.bin" "$LOADER_WORK/spl/"
     (cd "$LOADER_WORK" && bash scripts/spl.sh \
         --ini RK3588MINIALL.ini \
-        --tpl tpl/u-boot-tpl.bin \
         --spl spl/u-boot-spl.bin)
     local LOADER_IMG
     LOADER_IMG="$(find "$LOADER_WORK" -maxdepth 1 -type f -name '*loader*.bin' | head -1 || true)"
@@ -150,6 +152,11 @@ build_linux() {
         echo "MiniLoaderAll generation failed" >&2
         exit 1
     }
+    if [ "$(stat -c '%s' "$LOADER_IMG")" -lt 400000 ] || \
+       ! grep -aq 'ddr-v1\.' "$LOADER_IMG"; then
+        echo "MiniLoaderAll looks incomplete (DDR init firmware missing): $LOADER_IMG" >&2
+        exit 1
+    fi
     install -m 0644 "$LOADER_IMG" "$OUT/final/Image/MiniLoaderAll.bin"
 
     # boot.scr: edit the partition number for the actual hvisor_boot GPT entry.
@@ -265,6 +272,11 @@ build_android() {
     if [ ! -f out/target/product/sysoul_x3300/vendor/bin/sysoul-wakelock.sh ] || \
        [ ! -f out/target/product/sysoul_x3300/vendor/etc/init/hw/init.sysoul.rc ]; then
         echo "error: sysoul wakelock service missing from vendor staging" >&2
+        exit 1
+    fi
+    if ! grep -Eq '^[[:space:]]*import[[:space:]]+/vendor/etc/init/hw/init\.sysoul\.rc[[:space:]]*$' \
+        out/target/product/sysoul_x3300/vendor/etc/init/hw/init.rk30board.rc 2>/dev/null; then
+        echo "error: init.rk30board.rc does not import init.sysoul.rc" >&2
         exit 1
     fi
 

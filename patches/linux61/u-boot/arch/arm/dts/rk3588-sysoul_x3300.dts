@@ -9,6 +9,11 @@
 / {
 	model = "Sysoul x3300 RK3588 Board";
 	compatible = "rockchip,sysoul-x3300", "rockchip,rk3588";
+
+	/* Boot from eMMC only; do not probe the disabled TF card slot in SPL. */
+	chosen {
+		u-boot,spl-boot-order = &sdhci, &spi_nand, &spi_nor;
+	};
 };
 
 /* The TF card slot shares GPIO4_D4/D5 with UART5 M0.  UART5 is owned by

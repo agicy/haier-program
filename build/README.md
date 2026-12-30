@@ -2,16 +2,16 @@
 
 这套文件是 hvisor / Linux 6.1 / Android 14 的构建与部署脚手架。构建
 脚本放在 `program/build/`；板级 SDK 文件（DTS、defconfig、产品 makefile、
-U-Boot DTS/header）由 `program/sdk-patches/apply.sh` 刷入新解压的 SDK。
+U-Boot DTS/header）由 `program/patches/apply.sh` 刷入新解压的 SDK。
 容器内的写操作仍然只落在 `program/build/overlay/upper`，lower SDK 不变。
 
 ## 前置条件
 
 - Docker 可用；
 - `~/data/haier/linux61_sdk` 已解压（只读 lower），并执行过
-  `program/sdk-patches/apply.sh` 刷入板级 DTS/defconfig/U-Boot 文件；
+  `program/patches/apply.sh` 刷入板级 DTS/defconfig/U-Boot 文件；
 - `~/data/haier/android14_sdk` 已解压并 local sync，且执行过
-  `program/sdk-patches/apply.sh`（Android 板级 product/kernel 文件）；
+  `program/patches/apply.sh`（Android 板级 product/kernel 文件）；
 - `~/data/haier/hvisor` 已 clone 到 `luanlai/haier`，且 `hvisor-tool` 是
   monorepo 内的目录；
 - `hvisor-tool/cJSON` 子模块已初始化；

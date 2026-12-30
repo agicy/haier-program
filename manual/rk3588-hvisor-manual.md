@@ -316,7 +316,7 @@ scripts/kconfig/merge_config.sh .config configs/rk-amp.config
 make -j$(nproc)
 ```
 
-- `uboot.img` 来自 U-Boot 构建；`trust.img` 由编译阶段用 SDK/rkbin 的 `trust_merger` 生成；`MiniLoaderAll.bin` 由 U-Boot TPL/SPL + SDK/rkbin 的 `boot_merger` 生成（`build-in-container.sh`）；`misc.img` 用 SDK/rkbin 对应产物。
+- `uboot.img` 来自 U-Boot 构建；`trust.img` 由编译阶段用 SDK/rkbin 的 `trust_merger` 生成；`MiniLoaderAll.bin` 由 U-Boot SPL（保留 SDK/rkbin 的 DDR/usbplug）+ `boot_merger` 生成（`build-in-container.sh`）；`misc.img` 用 SDK/rkbin 对应产物。
 - `boot.cmd`：
   ```text
   ext4load mmc 0:<hvisor_boot_part> 0x500000 hvisor.bin
@@ -747,7 +747,7 @@ MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm
 zone1-python/
 ```
 
-`trust.img`、`MiniLoaderAll.bin` 和 `amp.img` 不在 zip 中，由编译阶段从 Linux SDK 的 `rkbin`、U-Boot TPL/SPL 和 RT-Thread 源码生成。
+`trust.img`、`MiniLoaderAll.bin` 和 `amp.img` 不在 zip 中，由编译阶段从 Linux SDK 的 `rkbin`、U-Boot SPL（保留 SDK/rkbin 的 DDR/usbplug）和 RT-Thread 源码生成。
 
 ### 17.2 克隆 hvisor（`luanlai/haier` 分支）
 
@@ -776,7 +776,7 @@ cd ~/data/haier
 1. 校验 `sdk_origin` 下的 md5；
 2. 解压并本地 `repo sync -l` Linux 6.1 SDK，顺序应用 4 个 bundle，建立 `.chips/rk3588` 软链；
 3. 解压并本地 `repo sync -l` Android 14 SDK（使用镜像内 Python 3）；同步完成后默认删除 Android `.repo` 元数据以节省约 86 GiB 空间（需要保留时设 `KEEP_REPO=1`）；
-4. 宿主机侧运行 `program/sdk-patches/apply.sh`，把 sysoul_x3300 的 DTS/defconfig/product 文件刷入两个 SDK（`APPLY=0` 可跳过）。
+4. 宿主机侧运行 `program/patches/apply.sh`，把 sysoul_x3300 的 DTS/defconfig/product 文件刷入两个 SDK（`APPLY=0` 可跳过）。
 
 要求 `linux61_sdk/` 和 `android14_sdk/` 目标目录不存在或为空，否则脚本拒绝覆盖。产物为 `linux61_sdk/` 与 `android14_sdk/`。
 
@@ -805,7 +805,7 @@ cd ~/data/haier
 - 主要产物：
   - `out/boot/`：`hvisor.bin`、`Image`、`sysoul_iron.dtb`、`zone0.dtb`、`zone1-linux-npu.dtb`、`zone2-android.dtb`、`rk3588-sysoul_x3300.dtb`、`boot.cmd`、`boot.scr`、`uboot.img`（4 MiB 双份 U-Boot FIT）；
   - `out/hvisor-tool/`：`hvisor`、`hvisor.ko`；
-  - `out/final/Image/`：`trust.img`、`MiniLoaderAll.bin`、`amp.img`（分别由 `trust_merger`、U-Boot TPL/SPL + `boot_merger`、SDK RT-Thread `scons` 生成）；
+  - `out/final/Image/`：`trust.img`、`MiniLoaderAll.bin`、`amp.img`（分别由 `trust_merger`、U-Boot SPL（保留 SDK/rkbin 的 DDR/usbplug）+ `boot_merger`、SDK RT-Thread `scons` 生成）；
   - `out/model/`、`out/network/`。
 
 `run.sh` 只负责编译，不打包；打包统一由 `package.sh` 完成。
@@ -820,7 +820,7 @@ cd ~/data/haier
 - Android 14 SDK 通过 `android-out/overlay` 挂载；构建输出在 `android-out/out/target/product/sysoul_x3300/`，最终镜像也会复制到 `android-out/rockdev/Image-sysoul_x3300/`；
 - 默认执行 `lunch sysoul_x3300-userdebug` 和 `./build.sh -AKC -d rk3588-sysoul_x3300 -J$(nproc)`（可用 `ANDROID_BUILD_ARGS` 覆盖；不带 `-u`，烧录用 `update.img` 由打包阶段用 Linux U-Boot/MiniLoaderAll 生成）；默认 `SKIP_ABI_CHECKS=true`；
 - 产物：`boot.img`、`init_boot.img`、`vendor_boot.img`、`super.img`、`dtbo.img`、`vbmeta.img`、`baseparameter.img`、`kernel`、`resource.img`、`parameter.txt` 等；`recovery.img` 不写入 zone2 系统盘；
-- 脚本会安装 zone2 模块列表（含 `phy-rockchip-inno-usb2.ko` 等），并在构建后检查 Bluetooth/WiFi feature XML 与 wakelock 服务。
+- 脚本会安装 zone2 模块列表（含 `phy-rockchip-inno-usb2.ko` 等），并在构建后检查 Bluetooth/WiFi feature XML、wakelock 服务文件以及 `init.rk30board.rc` 对 `init.sysoul.rc` 的 import（否则服务不会执行）；
 
 ### 17.7 打包并检查烧录文件
 

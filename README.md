@@ -15,7 +15,7 @@ program/
 │   └── screenshots/                   # 手册渲染截图
 ├── sdk/
 │   └── sdk-status.md                  # 当前 Linux 6.1 / Android 14 SDK 状态与校验
-├── sdk-patches/
+├── patches/
 │   ├── apply.sh                       # 把板级文件刷入新解压的 SDK
 │   ├── linux61/                       # Linux kernel + U-Boot 板级文件
 │   └── android14/                     # Android product/kernel 板级文件
@@ -62,7 +62,7 @@ program/build/extract-sdks.sh
 # 1. 新解压 SDK 后先刷入板级文件（extract-sdks.sh 已自动执行；手动解压时再跑）
 LINUX_SDK=~/data/haier/linux61_sdk \
 ANDROID_SDK=~/data/haier/android14_sdk \
-program/sdk-patches/apply.sh
+program/patches/apply.sh
 
 # 2. 准备外部输入（模型/runtime/parameter/zone1-python 等）
 program/build/fetch-inputs.sh

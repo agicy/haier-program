@@ -10,7 +10,7 @@ project.
 ```bash
 LINUX_SDK=~/data/haier/linux61_sdk \
 ANDROID_SDK=~/data/haier/android14_sdk \
-program/sdk-patches/apply.sh
+program/patches/apply.sh
 ```
 
 The script copies every file under `linux61/` and `android14/` over the
@@ -45,6 +45,7 @@ device/rockchip/rk3588/sysoul_x3300/
 device/rockchip/common/build/rockchip/RebuildFstab.mk
 device/rockchip/common/build/rockchip/build.sh
 device/rockchip/common/modules/kernel_config.mk
+device/rockchip/common/rootdir/init.rk30board.rc
 ```
 
 The product directory contains the GKI BoardConfig/product makefiles (with
@@ -52,6 +53,9 @@ non-A/B overrides), fstab, recovery fstab, dtbo template, SCMI/virtio kernel
 fragment, WiFi/BT permission overrides, the SettingsProvider screen defaults,
 and the `sysoul-wakelock` init service/script.  `AndroidProducts.mk` registers
 the `sysoul_x3300-userdebug` / `sysoul_x3300-user` lunch choices.
+`device/rockchip/common/rootdir/init.rk30board.rc` adds
+`import /vendor/etc/init/hw/init.sysoul.rc` so the wakelock service is
+actually loaded by init; without the import the rc file is never parsed.
 `RebuildFstab.mk` adds the product-selectable `BOARD_USE_EXT4_METADATA` path;
 `sysoul_x3300` uses it because its fixed 16 MiB metadata partition is smaller
 than F2FS's 9-segment minimum.  `build.sh` gates the external WiFi driver build

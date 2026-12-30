@@ -93,6 +93,17 @@ def get_fs_uuid(img: Path) -> str:
     return m.group(1) if m else ""
 
 
+def check_miniloader() -> None:
+    loader = FINAL / "Image" / "MiniLoaderAll.bin"
+    if not require(loader, "MiniLoaderAll.bin"):
+        return
+    data = loader.read_bytes()
+    if len(data) < 400000 or b"ddr-v1." not in data:
+        fail("MiniLoaderAll.bin has no rkbin DDR init firmware (bad --tpl pack?)")
+    else:
+        ok(f"MiniLoaderAll.bin contains DDR init firmware ({len(data)} bytes)")
+
+
 def check_update() -> None:
     img = FINAL / "update.img"
     if not require(img, "update.img"):
@@ -385,10 +396,17 @@ def check_android_features() -> None:
         fail("Android vendor is missing the combined WiFi feature XML")
     wakelock = vend / "bin/sysoul-wakelock.sh"
     initrc = vend / "etc/init/hw/init.sysoul.rc"
+    boardrc = vend / "etc/init/hw/init.rk30board.rc"
     if wakelock.is_file() and initrc.is_file():
         ok("Android vendor ships the sysoul wakelock service")
     else:
         fail("Android vendor is missing the sysoul wakelock service")
+    if boardrc.is_file() and re.search(
+            r"^\s*import\s+/vendor/etc/init/hw/init\.sysoul\.rc\s*$",
+            boardrc.read_text(), re.M):
+        ok("Android vendor init.rk30board.rc imports init.sysoul.rc")
+    else:
+        fail("Android vendor init.rk30board.rc does not import init.sysoul.rc")
 
 
 def check_zone2_display_workaround() -> None:
@@ -949,6 +967,7 @@ def main() -> int:
         (OUT / "final" / "direct" / "zone2_data.img", "zone2 data disk"),
     ):
         require(p, what)
+    check_miniloader()
     check_update()
     check_boot_script()
     check_parameter()
