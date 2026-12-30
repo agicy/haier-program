@@ -247,7 +247,7 @@ build_android() {
     # mkupdate.sh.  Keep stdin closed so a failed prompt cannot hang.
     local BUILD_ARGS="${ANDROID_BUILD_ARGS:--AKC}"
     # shellcheck disable=SC2086
-    ./build.sh $BUILD_ARGS -d rk3588-sysoul_x3300 -J"$(nproc)" < /dev/null
+    bash ./build.sh $BUILD_ARGS -d rk3588-sysoul_x3300 -J"$(nproc)" < /dev/null
 
     # No Bluetooth hardware: the product disables BOARD_BLUETOOTH_SUPPORT, so no
     # BT feature XML may survive.  WiFi has no hardware either, but system_server
