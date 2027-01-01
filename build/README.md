@@ -239,7 +239,7 @@ probe 失败时自动 rebind（§7.6）。
   `CONFIG_MAGIC_VERSION=0x7`；hvisor-tool 的 `MAX_DEVS`/magic 已匹配；
 - 旧 Firefly repo 需要 Python 2.7；Dockerfile 已把 `/usr/bin/python`
   指到 Python 2.7；
-- `boot.cmd` 里的 `mmc 0:5` 是示例分区号，必须按实际 GPT 修改；
+- `boot.cmd` 里的 `mmc 0:5` 对应 `inputs/parameter.txt` 中固定的 `hvisor_boot`（GPT 第 5 分区）；改分区布局时必须同步修改，`preflight.py` 会校验二者一致；
 - Android 14 与 Linux 共用同一个 `hvisor-builder:22.04` 镜像，由
   `run-android.sh` 在容器内编译；产物在 `android-out/`，由 `package.sh`
   消费；

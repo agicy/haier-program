@@ -239,6 +239,7 @@ git submodule update --init --recursive
 <p>最终可烧录文件都在 <code>~/data/haier/deploy/</code>：</p>
 <pre><code class="language-text">deploy/
 ├── update.img / update.img.md5       # bootloader + hvisor_boot + amp
+├── MiniLoaderAll.bin / parameter.txt / hvisor_boot.ext4   # 根目录副本（package-file 引用）
 ├── bootloader/{MiniLoaderAll.bin,trust.img,uboot.img,misc.img}
 ├── boot/{hvisor_boot.ext4,amp.img}
 ├── direct/{zone0_rootfs.img,zone0_data.img,zone1_rootfs.img,zone1_data.img,zone2_android.img,zone2_data.img}
@@ -458,6 +459,9 @@ ip link set br0 up
 <blockquote>
 <p>也可以在 NetworkManager 里建 br0 和两个 tap；关键是 tap0/tap1 要在 <code>hvisor virtio start</code> 之前存在，并且都在 br0 里。</p>
 </blockquote>
+<blockquote>
+<p>默认部署已经由 zone0 的 <code>zone0-dhcp.service</code>（dnsmasq on br0）按 MAC 分配固定地址：zone1 <code>00:11:22:33:44:55</code> → <code>192.168.255.3</code>，zone2 <code>02:00:00:00:01:02</code> → <code>192.168.255.4</code>，网关/DNS <code>192.168.255.2</code>；zone1 的 NetworkManager（<code>eth0.nmconnection</code>）和 zone2 都走 DHCP。下面的静态 IP 命令只在未启用 DHCP 或手工调试时使用。</p>
+</blockquote>
 <p><strong>zone1：</strong></p>
 <pre><code class="language-bash">ip addr add 192.168.255.3/24 dev eth0
 ip link set eth0 up
@@ -480,7 +484,7 @@ ping -c4 192.168.255.2
 </code></pre>
 <ul>
 <li>没有外网需求时，可以只保留 br0 内网段；</li>
-<li>需要外网时，在 zone0 开 <code>ip_forward</code>/NAT；DNS 可用 <code>192.168.255.1</code> 或现场 DNS；</li>
+<li>zone0 默认只做 L2 桥转发（zone1↔zone2↔主机互通不依赖 <code>ip_forward</code>）；<code>zone0-net.sh</code> 未设置 <code>ip_forward</code>，当前 zone0 内核也没有 NAT（defconfig 未开 <code>CONFIG_IP_NF_NAT</code>/MASQUERADE），需要外网转发时要补内核配置和 NAT 规则；DNS 可用 <code>192.168.255.1</code> 或现场 DNS；</li>
 <li>服务只在 zone1 的 8080 端口，Android/PC 浏览器访问 <code>http://192.168.255.3:8080/</code>。</li>
 </ul>
 <h3 id="1712">17.12 服务使用与验证<a class="headerlink" href="#1712" title="Permanent link">#</a></h3>

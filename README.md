@@ -21,7 +21,11 @@ program/
 │   ├── apply.sh                       # 把板级文件刷入新解压的 SDK
 │   ├── linux61/                       # Linux kernel + U-Boot 板级文件
 │   └── android14/                     # Android product/kernel 板级文件
+├── initramfs/                         # zone0/zone1 外部 initramfs 源（busybox + init）
+├── zone1-http/                        # zone1 Flask/gunicorn 前后端（public/ + flask_server.py）
+├── docs/                              # 问题报告（virtio-blk ext4 recovery 慢等）
 ├── inputs.md                          # 仓库外的大输入/预编译产物清单
+├── inputs/parameter.txt               # 标准 GPT 分区表（fetch-inputs 复制到 out/final）
 └── build/
     ├── Dockerfile                     # 单一 Ubuntu 22.04 镜像（解压/编译/打包/AMP 依赖）
     ├── extract-sdks.sh                # 宿主机入口：解压阶段
@@ -34,6 +38,9 @@ program/
     ├── fetch-inputs-in-container.sh   # 容器内解包 prebuilt-inputs.zip/准备输入
     ├── make-disk-images.sh            # 从零创建 data 盘与 zone2 嵌套 GPT
     ├── make-*.sh                      # 其余子步骤脚本
+    ├── preflight.py                   # 静态检查（写入 deploy/preflight.log）
+    ├── setup-zone-services.sh         # 向 rootfs 镜像安装 systemd 单元与网络脚本
+    ├── services/                      # systemd 单元与 gpu-rebind/set-dclk/wait-virtio-ready 脚本
     ├── prune-android-out.sh           # 裁剪 android-out（默认 dry-run）
     ├── flash-update-img.sh            # 烧 deploy/update.img（Loader/Maskrom 自动处理）
     ├── flash-full-deploy.sh           # direct 烧录 11 个分区 + loader

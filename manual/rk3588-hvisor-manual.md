@@ -95,7 +95,7 @@ U-Boot (eMMC)
        ├─ zone0: Debian 12 root Linux
        │    └─ hvisor-tool / hvisor.ko
        ├─ zone1: Debian 12 + RKNN/RKLLM
-       │    ├─ MiniCPM4-0.5B (zone1_data/models)
+       │    ├─ MiniCPM4-0.5B (/opt/rkllm-web/models)
        │    ├─ Python Flask + gunicorn (/api/chat, /api/status, /api/metrics)
        │    └─ 静态前端 public/ + OpenAI 兼容 SSE
        ├─ zone2: Android
@@ -152,7 +152,7 @@ U-Boot (eMMC)
 | 7 | zone0_rootfs | 548 | 8,740 | 8 GiB | Debian 12，ro |
 | 8 | zone0_data | 8,740 | 16,932 | 8 GiB | ext4；full-root overlay upper/work |
 | 9 | zone1_rootfs | 16,932 | 29,220 | 12 GiB | Debian 12，ro |
-| 10 | zone1_data | 29,220 | 45,604 | 16 GiB | ext4；overlay、模型、日志 |
+| 10 | zone1_data | 29,220 | 45,604 | 16 GiB | ext4；overlay、日志 |
 | 11 | zone2_android | 45,604 | 53,796 | 8 GiB | Android 系统 raw；嵌套 GPT；无 userdata |
 | 12 | zone2_data | 53,796 | 61,988 | 8 GiB | GPT，一个 userdata 分区 |
 | 13 | spare | 61,988 | ~122,102 | 58.7 GiB | eMMC over-provisioning/OTA/扩容 |
@@ -195,7 +195,7 @@ U-Boot (eMMC)
 - GPT，一个 `userdata` 分区；
 - Android fstab 使用 `/dev/block/vdb1`；
 - recovery fstab 同步；
-- SELinux `file_contexts` 增加：
+- SELinux `file_contexts` 增加（该改动位于 Android SDK 的 SELinux 目录，当前 `sdk-patches/android14/` 未收录此文件；重新解压 SDK 后需手工确认或补进 `sdk-patches`）：
   ```text
   /dev/block/vdb1 u:object_r:userdata_block_device:s0
   ```
@@ -299,16 +299,16 @@ make -C hvisor-tool all ARCH=arm64 LOG=LOG_INFO \
 - 模型：`MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm`
 - 大小：604,863,980 B（约 577MiB）
 - SHA-256：`544c1a1845e789ee49e518eb3ec6a811ba89f97d42bea1215bcf5048a3b89e07`
-- 路径：`zone1_data/models/`
+- 位置：zone1 rootfs 的 `/opt/rkllm-web/models/`（由 `make-rootfs.sh` 写入）
 - 转换：`openbmb/MiniCPM4-0.5B` + RKLLM toolkit 1.3.0，CPU，W8A8，`num_npu_core=3`，`optimization_level=0`，`max_context=2048`
 
 ### 6.5 rootfs
 
 - zone0：Debian 12 + hvisor-tool/hvisor.ko + 工具；
 - zone1：Debian 12 + RKNN/RKLLM + Python/Flask+gunicorn + vendor 库 + kernel modules；
-- rootfs ro；数据/模型/日志放 data；
+- rootfs ro；日志/运行时数据放 data；
 - full-root overlay upper 在 data；
-- 不把模型和前端 devDependencies 放进 rootfs。
+- 模型随 zone1 rootfs 部署（`/opt/rkllm-web/models/`）；前端无 Node/devDependencies。
 
 ### 6.6 U-Boot 与 boot.scr
 
@@ -381,19 +381,20 @@ lunch sysoul_x3300-userdebug
 
 - 前端在 `public/`，是原生 HTML/CSS/JS，**不需要编译**；
 - Flask `static_folder` 直接服务，不需要 Node、npm、dist；
-- 模型和前端 devDependencies 不放进 rootfs；截图工具 Playwright 只在开发机。
+- 前端没有 Node/devDependencies；模型随 zone1 rootfs 部署在 `/opt/rkllm-web/models/`。
 
 ### 6.10 update.img 与分区镜像
 
 - `update.img` 由 `make-deploy.sh` 用 Rockchip `rkImageMaker -RK3588 MiniLoaderAll.bin update.tmp.img update.img` 打包；`package-file` 只含最小启动链（8 个条目）：
   ```text
-  bootloader  MiniLoaderAll.bin
-  parameter   parameter.txt
-  trust       Image/trust.img
-  uboot       Image/uboot.img
-  misc        Image/misc.img
-  hvisor_boot hvisor_boot.ext4
-  amp         Image/amp.img
+  package-file    package-file
+  bootloader      MiniLoaderAll.bin
+  parameter       parameter.txt
+  trust           Image/trust.img
+  uboot           Image/uboot.img
+  misc            Image/misc.img
+  hvisor_boot     hvisor_boot.ext4
+  amp             Image/amp.img
   ```
 - 当前 `update.img` 为 550,595,146 B（525.1 MiB）；**不含**六个大直刷盘（`zone0/zone1 rootfs+data`、`zone2_android`、`zone2_data`，逻辑大小约 60 GiB）。
 - 分区直刷用 `program/build/flash-full-deploy.sh`（`upgrade_tool WL <LBA> <img>` + `UL` loader），或在运行中的 root Linux 用 `dd` 按 `by-partlabel` 写入；LBA 以 `parameter.txt` 为准。
@@ -421,9 +422,11 @@ lunch sysoul_x3300-userdebug
 deploy/
 ├── update.img / update.img.md5       # 最小整包（RKFW，8 个 entry）
 ├── MiniLoaderAll.bin                 # 与 bootloader/MiniLoaderAll.bin 相同
+├── hvisor_boot.ext4                  # 与 boot/hvisor_boot.ext4 相同（package-file 根目录引用）
 ├── bootloader/{MiniLoaderAll.bin,trust.img,uboot.img,misc.img}
 ├── boot/{hvisor_boot.ext4,amp.img}
 ├── direct/{zone0_rootfs.img,zone0_data.img,zone1_rootfs.img,zone1_data.img,zone2_android.img,zone2_data.img}
+├── Image/                            # 打包中间镜像副本（trust/uboot/misc/hvisor_boot/amp/parameter）
 ├── checksums.sha256 / direct-checksums.sha256 / checksums.all.sha256
 ├── direct-sizes.txt / package-file / parameter.txt
 ├── preflight.log
@@ -445,7 +448,7 @@ head -n 1 preflight.log                    # 期望：PREFLIGHT: ... 0 failures
 |---:|---|---|---:|
 | 0 | `package-file` | — | 251 |
 | 1 | `MiniLoaderAll.bin` | eMMC loader | 510,400 |
-| 2 | `parameter.txt` | `parameter`（GPT） | 605 |
+| 2 | `parameter.txt` | `parameter`（GPT） | 614 |
 | 3 | `trust.img` | `trust` | 4 MiB |
 | 4 | `uboot.img` | `uboot` | 4 MiB |
 | 5 | `misc.img` | `misc` | 4 MiB |
@@ -612,7 +615,7 @@ sync
 
 1. UART2 接好（1500000 8N1）并上电；U-Boot 打印 `Hit key to stop autoboot('CTRL+C'): 5`，不按键则执行 `bootcmd`：`distro_bootcmd` 扫描 bootable 分区（`hvisor_boot`，第 5 分区）并加载其根目录的 `boot.scr`；
 2. `boot.scr` 依次加载 `hvisor.bin@0x500000`、`sysoul_iron.dtb@0x400000`、`zone0.dtb@0x21000000`、`Image@0x21400000`、`zone0-initramfs.cpio.gz@0x24000000`，然后 `bootm 0x500000 - 0x400000`；后续地址见 §5.2；
-3. 看到 hvisor 日志、zone0 Linux 启动；systemd 服务依次拉起 `hvisor-virtio` → `hvisor-dclk` → `hvisor-zones` → `zone0-dhcp`，zone1/zone2 自动启动（`hvisor-zones` 启动 zone1 前会先对 `zone1_data` 分区做 `e2fsck -p/-fy`，见 §14/§15、`docs/virtio-blk-ext4-recovery-slow.md`）；
+3. 看到 hvisor 日志、zone0 Linux 启动；systemd 按单元依赖启动：`zone0-net` → `hvisor-virtio`（`zone0-dhcp` 在 `zone0-net` 之后，与 `hvisor-virtio` 无先后）→ `hvisor-dclk` → `hvisor-zones`，之后 `hvisor-gpu-rebind` 等 zone2 GPU probe 结果，zone1/zone2 自动启动（`hvisor-zones` 启动 zone1 前会先对 `zone1_data` 分区做 `e2fsck -p/-fy`，见 §14/§15、`docs/virtio-blk-ext4-recovery-slow.md`）；
 4. 网络验证（主机 192.168.255.1）：`ping 192.168.255.2/3/4`；`curl -s http://192.168.255.3:8080/api/status`；
 5. Android 验证：`/var/log/hvisor/zone2-console.log`（在 zone0 上），等 `sys.boot_completed=1`；
 6. **Android GPU 首次 probe 失败（已知问题，已由 zone0 服务自动处理）**：zone2 冷启动时第一次 GPU probe 可能失败（zone2 日志 `Failed to soft-reset GPU` / `probe of fb000000.gpu failed`，SurfaceFlinger 崩溃循环、`sys.boot_completed` 为空）。zone0 的 `hvisor-gpu-rebind.service`（`/opt/hvisor/gpu-rebind.sh`）会在 `hvisor-zones.service` 之后自动等该失败标记出现，向 zone2 console pty（`/run/hvisor-zone2.pty`，回退 `/dev/pts/1`）注入 `su 0 sh -c 'echo fb000000.gpu > /sys/bus/platform/drivers/mali/bind'`，直到日志出现 `Probed as mali0`；若 GPU 自行 probe 成功则直接退出。详见 §10.4。
@@ -660,7 +663,7 @@ sync
 - Debian 12；rootfs ro；data overlay；
 - RKNN runtime：`librknnrt.so`、`rknn_server`；
 - RKLLM runtime：`librkllmrt.so` 1.3.0；
-- MiniCPM4 模型放 `zone1_data/models`；
+- MiniCPM4 模型在 zone1 rootfs 的 `/opt/rkllm-web/models/`（由 `make-rootfs.sh` 写入）；
 
 | 项 | 值 |
 |---|---|
@@ -681,15 +684,16 @@ sync
 
 ### 9.1 推理服务
 
-Python Flask + gunicorn 在 zone1 运行：
+Python Flask + gunicorn 由 zone1 rootfs 的 `rkllm-web.service`（源：`build/services/rkllm-web.service`）启动，等价于：
 
 ```bash
-RKLLM_MODEL_PATH=/data/models/MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm \
-RKLLM_LIB=/opt/rkllm/lib/librkllmrt.so \
-WEB_ROOT=/opt/rkllm/public \
-gunicorn --workers 1 --worker-class gthread --threads 4 --timeout 0 \
-  --bind 0.0.0.0:8080 flask_server:app
+cd /opt/rkllm-web
+RKLLM_MODEL_PATH=/opt/rkllm-web/models/MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm \
+RKLLM_LIB=/opt/rkllm-web/lib/librkllmrt.so \
+gunicorn --bind 0.0.0.0:8080 --workers 1 --threads 4 flask_server:app
 ```
+
+`flask_server.py` 的 `WEB_ROOT` 默认是它旁边的 `public/`（板端 `/opt/rkllm-web/public/`）。
 
 模型未加载时：
 
@@ -867,11 +871,6 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 | `/api/metrics` | GET | — | `RKLLMPerfStat` 最近值 | prefill/generate/memory |
 | `/api/health` | GET | — | `{ok, model_ready, npu_ready}` | 存活检查 |
 
-截图：
-
-- `rkllm-web/screenshots/portrait.png`
-- `rkllm-web/screenshots/landscape.png`
-
 ---
 
 ## 13. 升级、回滚与恢复
@@ -979,8 +978,8 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 | gpu-rebind.sh | `build/services/gpu-rebind.sh` → `/opt/hvisor/gpu-rebind.sh`（zone0 自动 GPU rebind，§10.4） |
 | hvisor-gpu-rebind.service | `build/services/hvisor-gpu-rebind.service` → `/etc/systemd/system/`（已 enable） |
 | prune-android-out.sh | `program/build/prune-android-out.sh`（裁剪 android-out 中间产物） |
-| MiniCPM4 | `zone1_data/models/MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm` |
-| Web | `rkllm-web/public/` |
+| MiniCPM4 | `/opt/rkllm-web/models/MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm`（zone1 rootfs） |
+| Web | `zone1-http/public/`（源）；板端 `/opt/rkllm-web/public/` |
 | 手册 | `rk3588-hvisor-manual.md` |
 
 ### 16.3 部署检查清单
@@ -1136,6 +1135,7 @@ cd ~/data/haier
 ```text
 deploy/
 ├── update.img / update.img.md5       # bootloader + hvisor_boot + amp
+├── MiniLoaderAll.bin / parameter.txt / hvisor_boot.ext4   # 根目录副本（package-file 引用）
 ├── bootloader/{MiniLoaderAll.bin,trust.img,uboot.img,misc.img}
 ├── boot/{hvisor_boot.ext4,amp.img}
 ├── direct/{zone0_rootfs.img,zone0_data.img,zone1_rootfs.img,zone1_data.img,zone2_android.img,zone2_data.img}
@@ -1284,6 +1284,8 @@ ip link set br0 up
 
 > 也可以在 NetworkManager 里建 br0 和两个 tap；关键是 tap0/tap1 要在 `hvisor virtio start` 之前存在，并且都在 br0 里。
 
+> 默认部署已经由 zone0 的 `zone0-dhcp.service`（dnsmasq on br0）按 MAC 分配固定地址：zone1 `00:11:22:33:44:55` → `192.168.255.3`，zone2 `02:00:00:00:01:02` → `192.168.255.4`，网关/DNS `192.168.255.2`；zone1 的 NetworkManager（`eth0.nmconnection`）和 zone2 都走 DHCP。下面的静态 IP 命令只在未启用 DHCP 或手工调试时使用。
+
 **zone1：**
 
 ```bash
@@ -1314,7 +1316,7 @@ ping -c4 192.168.255.2
 ```
 
 - 没有外网需求时，可以只保留 br0 内网段；
-- 需要外网时，在 zone0 开 `ip_forward`/NAT；DNS 可用 `192.168.255.1` 或现场 DNS；
+- zone0 默认只做 L2 桥转发（zone1↔zone2↔主机互通不依赖 `ip_forward`）；`zone0-net.sh` 未设置 `ip_forward`，当前 zone0 内核也没有 NAT（defconfig 未开 `CONFIG_IP_NF_NAT`/MASQUERADE），需要外网转发时要补内核配置和 NAT 规则；DNS 可用 `192.168.255.1` 或现场 DNS；
 - 服务只在 zone1 的 8080 端口，Android/PC 浏览器访问 `http://192.168.255.3:8080/`。
 
 ### 17.12 服务使用与验证

@@ -286,16 +286,16 @@ make -C hvisor-tool all ARCH=arm64 LOG=LOG_INFO \
 <li>模型：<code>MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm</code></li>
 <li>大小：604,863,980 B（约 577MiB）</li>
 <li>SHA-256：<code>544c1a1845e789ee49e518eb3ec6a811ba89f97d42bea1215bcf5048a3b89e07</code></li>
-<li>路径：<code>zone1_data/models/</code></li>
+<li>位置：zone1 rootfs 的 <code>/opt/rkllm-web/models/</code>（由 <code>make-rootfs.sh</code> 写入）</li>
 <li>转换：<code>openbmb/MiniCPM4-0.5B</code> + RKLLM toolkit 1.3.0，CPU，W8A8，<code>num_npu_core=3</code>，<code>optimization_level=0</code>，<code>max_context=2048</code></li>
 </ul>
 <h3 id="65-rootfs">6.5 rootfs<a class="headerlink" href="#65-rootfs" title="Permanent link">#</a></h3>
 <ul>
 <li>zone0：Debian 12 + hvisor-tool/hvisor.ko + 工具；</li>
 <li>zone1：Debian 12 + RKNN/RKLLM + Python/Flask+gunicorn + vendor 库 + kernel modules；</li>
-<li>rootfs ro；数据/模型/日志放 data；</li>
+<li>rootfs ro；日志/运行时数据放 data；</li>
 <li>full-root overlay upper 在 data；</li>
-<li>不把模型和前端 devDependencies 放进 rootfs。</li>
+<li>模型随 zone1 rootfs 部署（<code>/opt/rkllm-web/models/</code>）；前端无 Node/devDependencies。</li>
 </ul>
 <h3 id="66-u-boot-bootscr">6.6 U-Boot 与 boot.scr<a class="headerlink" href="#66-u-boot-bootscr" title="Permanent link">#</a></h3>
 <pre><code class="language-bash">cd &lt;SDK&gt;/u-boot
@@ -375,17 +375,18 @@ lunch sysoul_x3300-userdebug
 <ul>
 <li>前端在 <code>public/</code>，是原生 HTML/CSS/JS，<strong>不需要编译</strong>；</li>
 <li>Flask <code>static_folder</code> 直接服务，不需要 Node、npm、dist；</li>
-<li>模型和前端 devDependencies 不放进 rootfs；截图工具 Playwright 只在开发机。</li>
+<li>前端没有 Node/devDependencies；模型随 zone1 rootfs 部署在 <code>/opt/rkllm-web/models/</code>。</li>
 </ul>
 <h3 id="610-updateimg">6.10 update.img 与分区镜像<a class="headerlink" href="#610-updateimg" title="Permanent link">#</a></h3>
 <ul>
-<li><code>update.img</code> 由 <code>make-deploy.sh</code> 用 Rockchip <code>rkImageMaker -RK3588 MiniLoaderAll.bin update.tmp.img update.img</code> 打包；<code>package-file</code> 只含最小启动链（8 个条目）：<pre><code class="language-text">bootloader  MiniLoaderAll.bin
-parameter   parameter.txt
-trust       Image/trust.img
-uboot       Image/uboot.img
-misc        Image/misc.img
-hvisor_boot hvisor_boot.ext4
-amp         Image/amp.img
+<li><code>update.img</code> 由 <code>make-deploy.sh</code> 用 Rockchip <code>rkImageMaker -RK3588 MiniLoaderAll.bin update.tmp.img update.img</code> 打包；<code>package-file</code> 只含最小启动链（8 个条目）：<pre><code class="language-text">package-file    package-file
+bootloader      MiniLoaderAll.bin
+parameter       parameter.txt
+trust           Image/trust.img
+uboot           Image/uboot.img
+misc            Image/misc.img
+hvisor_boot     hvisor_boot.ext4
+amp             Image/amp.img
 </code></pre>
 </li>
 <li>当前 <code>update.img</code> 为 550,595,146 B（525.1 MiB）；<strong>不含</strong>六个大直刷盘（<code>zone0/zone1 rootfs+data</code>、<code>zone2_android</code>、<code>zone2_data</code>，逻辑大小约 60 GiB）。</li>

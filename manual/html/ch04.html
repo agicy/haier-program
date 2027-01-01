@@ -271,7 +271,7 @@
 <td style="text-align:right">29,220</td>
 <td style="text-align:right">45,604</td>
 <td style="text-align:right">16 GiB</td>
-<td>ext4；overlay、模型、日志</td>
+<td>ext4；overlay、日志</td>
 </tr>
 <tr>
 <td>11</td>
@@ -581,7 +581,7 @@
 <li>GPT，一个 <code>userdata</code> 分区；</li>
 <li>Android fstab 使用 <code>/dev/block/vdb1</code>；</li>
 <li>recovery fstab 同步；</li>
-<li>SELinux <code>file_contexts</code> 增加：<pre><code class="language-text">/dev/block/vdb1 u:object_r:userdata_block_device:s0
+<li>SELinux <code>file_contexts</code> 增加（该改动位于 Android SDK 的 SELinux 目录，当前 <code>sdk-patches/android14/</code> 未收录此文件；重新解压 SDK 后需手工确认或补进 <code>sdk-patches</code>）：<pre><code class="language-text">/dev/block/vdb1 u:object_r:userdata_block_device:s0
 </code></pre>
 </li>
 <li>hvisor-tool zone2 配两个 virtio-blk：vda 系统盘、vdb userdata。</li>

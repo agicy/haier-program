@@ -22,7 +22,7 @@
 | zone0_rootfs | 8 GiB | Debian 12 + hvisor-tool + hvisor.ko + 工具；ro |
 | zone0_data | 8 GiB | ext4；full-root overlay upper/work；hvisor-tool 日志/配置 |
 | zone1_rootfs | 12 GiB | Debian 12 + RKNN/RKLLM + Python 推理/静态前端；ro |
-| zone1_data | 16 GiB | ext4；overlay upper/work；模型、日志 |
+| zone1_data | 16 GiB | ext4；overlay upper/work；日志 |
 | zone2_android | 8 GiB | 嵌套 GPT Android 系统盘；non-A/B；不含 userdata |
 | zone2_data | 8 GiB | 独立 userdata 盘；Android fstab 指向第二块 virtio-blk |
 | 未分配 spare | 约 58.7 GiB | eMMC over-provisioning、OTA、Android 扩容 |
@@ -66,8 +66,8 @@ rootfs 均为 **ro + full-root overlay**：rootfs lower 预装，运行写入进
 
 - hvisor_boot：ext4；U-Boot 默认 bootcmd 走 `distro_bootcmd` 扫描 bootable 分区的 `/boot.scr`，`CONFIG_BOOTDELAY=5`；5 秒内可进 prompt。
 - 不用 `current/previous` 自动双目录；更新前把旧文件拷到 `backup/old/` 或 `zone0_data`。
-- 旧 U-Boot 环境如果保存过 `bootcmd`/`bootdelay`，首次 `env default -a; saveenv` 或擦环境。
-- zone0/zone1 rootfs：Debian 12，ro，full-root overlay；模型/日志放 data。
+- 本构建未启用持久化环境（`CONFIG_ENV_IS_NOWHERE`）；若串口看到旧环境变量覆盖 `bootcmd`/`bootdelay`，`env default -a` 即可（不需要/不能 `saveenv`）。
+- zone0/zone1 rootfs：Debian 12，ro，full-root overlay；日志放 data；模型随 zone1 rootfs 部署（`/opt/rkllm-web/models/`）。
 
 ## 4. 服务架构
 
@@ -123,8 +123,8 @@ def sse():
 
 - **MiniCPM4-0.5B W8A8**：官方 RK3588 ≈45.3 tok/s，TTFT ≈135ms，内存 ≈535MB；适合低延迟聊天。
 - 模型文件必须是 **RKLLM 1.3.0 兼容** 的 `.rkllm`；不要直接使用 1.2.x 的预转模型。
-- 路径：`/data/models/MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm`（zone1_data）。
-- 转换：从 HF 镜像（`HF_ENDPOINT=https://hf-mirror.com`）下载 `openbmb/MiniCPM4-0.5B`，用 RKLLM toolkit 1.3.0 在 CPU 上转 W8A8；`num_npu_core=3`、`optimization_level=0`、`max_context=2048`；输出到 `zone1_data/models/`。
+- 部署位置：`/opt/rkllm-web/models/MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm`（zone1 rootfs，由 `make-rootfs.sh` 写入）。
+- 转换：从 HF 镜像（`HF_ENDPOINT=https://hf-mirror.com`）下载 `openbmb/MiniCPM4-0.5B`，用 RKLLM toolkit 1.3.0 在 CPU 上转 W8A8；`num_npu_core=3`、`optimization_level=0`、`max_context=2048`；输出文件打包时由 `make-rootfs.sh` 写入 zone1 rootfs。
 - 转换已完成（2026-11-21）：604,863,980 B（约 577 MiB），sha256 `544c1a1845e789ee49e518eb3ec6a811ba89f97d42bea1215bcf5048a3b89e07`；转换成功不等于板端 runtime 已验证，仍需上板测 chat template 和出字。
 - 备选：Qwen3-0.6B（≈33 tok/s）、Qwen3.5-0.8B（≈27 tok/s，质量更好）；Qwen2.5-0.5B 保留作对照。
 - MiniCPM4 是 0.5B，复杂推理/长代码有限；先实测中文 Q&A、摘要、简单代码，再决定是否换回 0.8B。
@@ -155,8 +155,8 @@ Python/RKLLM：
 
 - 后端：Flask + gunicorn 同时服务 `public/` 和 API；不需要 Node/Fastify/npm。
 - 前端：`public/` 下的原生 HTML/CSS/JS，**不需要编译**；Flask `static_folder` 直接服务；没有 `dist/`。
-- 原型：`~/workspace/rkllm-web/public/`；截图用 Playwright（仅开发机）；`server.js` 只是本地预览，不部署到 zone1。
-- Python 优化版：`~/workspace/rkllm-web/flask_server.py`；callback→`queue.Queue`→SSE（无 5ms 轮询）；`/api/chat` 只收 `{question}`；`/api/status` + `/api/metrics`；固定参数；静态 `public/`；模型在模块级初始化，环境变量 `RKLLM_MODEL_PATH`/`RKLLM_LIB`/`WEB_ROOT`。
+- 前端：`zone1-http/public/` 下的原生 HTML/CSS/JS；Playwright 截图只在开发机，仓库不带截图脚本。
+- Python 优化版：`zone1-http/flask_server.py`；callback→`queue.Queue`→SSE（无 5ms 轮询）；`/api/chat` 只收 `{question}`；`/api/status` + `/api/metrics`；固定参数；静态 `public/`；模型在模块级初始化，环境变量 `RKLLM_MODEL_PATH`/`RKLLM_LIB`/`WEB_ROOT`。
 - 运行依赖：Python Flask + gunicorn；前端静态；`librkllmrt` + MiniCPM4；无 Node/SQLite/FastAPI/Gradio/C++。
 - UI：
   - 视觉：浅色、低装饰；白色/浅灰 + 单一蓝色；不用深色主题/复杂渐变；
@@ -228,7 +228,7 @@ Python/RKLLM：
 | 7 | zone0_rootfs | 8 GiB | Debian 12；ro |
 | 8 | zone0_data | 8 GiB | ext4；full-root overlay upper/work |
 | 9 | zone1_rootfs | 12 GiB | Debian 12；ro |
-| 10 | zone1_data | 16 GiB | ext4；overlay upper/work、模型 |
+| 10 | zone1_data | 16 GiB | ext4；overlay upper/work、日志 |
 | 11 | zone2_android | 8 GiB | Android 系统 raw；嵌套 GPT；无 userdata |
 | 12 | zone2_data | 8 GiB | GPT，一个 userdata 分区 |
 | 13 | spare | 58.7 GiB | 不分配；eMMC over-provisioning/OTA/扩容 |
@@ -267,7 +267,7 @@ Python/RKLLM：
   /dev/block/vdb1 /data f2fs ... latemount,wait,check,fileencryption=...,keydirectory=/metadata/vold/metadata_encryption,quota,formattable,reservedsize=128M,checkpoint=fs
   ```
 - recovery fstab 同步改成 `/dev/block/vdb1`。
-- SELinux `file_contexts` 增加：
+- SELinux `file_contexts` 增加（位于 Android SDK 的 SELinux 目录，当前 `sdk-patches/android14/` 未收录；重新解压 SDK 后需手工确认或补进 `sdk-patches`）：
   ```text
   /dev/block/vdb1 u:object_r:userdata_block_device:s0
   ```

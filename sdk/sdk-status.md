@@ -76,6 +76,7 @@ SUBLEVEL = 99
 device/rockchip/rk3588/AndroidProducts.mk
   rk3588_t-userdebug
   rk3588_t-user
+  # program/sdk-patches/apply.sh 之后还注册 sysoul_x3300-userdebug / sysoul_x3300-user
 ```
 
 - `/.repo/project.list` 明确包含 `kernel-6.1` 和 `kernel/prebuilts/6.1/arm64`。
