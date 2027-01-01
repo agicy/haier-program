@@ -1843,7 +1843,7 @@ sync
 <p><code>boot.scr</code> 依次加载 <code>hvisor.bin@0x500000</code>、<code>sysoul_iron.dtb@0x400000</code>、<code>zone0.dtb@0x21000000</code>、<code>Image@0x21400000</code>、<code>zone0-initramfs.cpio.gz@0x24000000</code>，然后 <code>bootm 0x500000 - 0x400000</code>；后续地址见 §5.2；</p>
 </li>
 <li>
-<p>看到 hvisor 日志、zone0 Linux 启动；systemd 服务依次拉起 <code>hvisor-virtio</code> → <code>hvisor-dclk</code> → <code>hvisor-zones</code> → <code>zone0-dhcp</code>，zone1/zone2 自动启动；</p>
+<p>看到 hvisor 日志、zone0 Linux 启动；systemd 服务依次拉起 <code>hvisor-virtio</code> → <code>hvisor-dclk</code> → <code>hvisor-zones</code> → <code>zone0-dhcp</code>，zone1/zone2 自动启动（<code>hvisor-zones</code> 启动 zone1 前会先对 <code>zone1_data</code> 分区做 <code>e2fsck -p/-fy</code>，见 §14/§15、<code>docs/virtio-blk-ext4-recovery-slow.md</code>）；</p>
 </li>
 <li>
 <p>网络验证（主机 192.168.255.1）：<code>ping 192.168.255.2/3/4</code>；<code>curl -s http://192.168.255.3:8080/api/status</code>；</p>
@@ -2352,6 +2352,14 @@ cat /sys/kernel/debug/pm_genpd/pm_genpd_summary | grep -E '^gpu |genpd:3:hvisor-
 <td>hvisor-tool、内存/CPU、virtio/SCMI、kernel/DTB</td>
 </tr>
 <tr>
+<td>zone1 启动卡几十秒在 <code>mount /data</code>（<code>EXT4-fs (vdb): recovery complete</code> 很晚才出现）</td>
+<td><code>zone1_data</code> 非正常关机后带 <code>needs_recovery</code>，mount 时 journal recovery 在 virtio-blk 上很慢（实测 ~50s）；<code>hvisor-zones.service</code> 启动 zone1 前已自动 <code>e2fsck -p/-fy /dev/disk/by-partlabel/zone1_data</code>；也可在 zone1 未运行时手动 e2fsck；避免硬杀 zone（先 sync/umount）。详见 <code>docs/virtio-blk-ext4-recovery-slow.md</code></td>
+</tr>
+<tr>
+<td>zone1 起不来且日志停在 <code>vendor storage</code>/<code>crypto_algapi_init</code> 附近，出现 <code>rcu_sched self-detected stall</code>、<code>smp_call_function_many_cond</code>/<code>kick_all_cpus_sync</code></td>
+<td>已知 hvisor vgic guest SGI/IPI 投递偶发卡住（与 ext4 无关）；整板重启重试；详见 <code>docs/virtio-blk-ext4-recovery-slow.md</code> §6</td>
+</tr>
+<tr>
 <td>Android 起不来 / SurfaceFlinger 崩溃循环</td>
 <td>先看是否 GPU 首次 probe 失败（<code>Failed to soft-reset GPU</code>）以及 <code>hvisor-gpu-rebind.service</code> 是否成功（<code>Probed as mali0</code>）；必要时手动 <code>rebind-gpu.sh</code>（§7.6、§10.4）</td>
 </tr>
@@ -2398,6 +2406,14 @@ cat /sys/kernel/debug/pm_genpd/pm_genpd_summary | grep -E '^gpu |genpd:3:hvisor-
 <tr>
 <td>zone2 wakelock 服务</td>
 <td>新 vendor <code>init.rk30board.rc</code> 已 import <code>init.sysoul.rc</code>；若仍被 SELinux 拒绝，可在 zone2 console 用 <code>su 0</code> 手动设置旋转/亮度/wake_lock</td>
+</tr>
+<tr>
+<td>zone1_data ext4（virtio-blk）</td>
+<td>非正常关机后带 <code>needs_recovery</code>，mount 时 journal recovery 经 virtio-blk 很慢（实测 ~50s）；<code>hvisor-zones.service</code> 启动 zone1 前自动 <code>e2fsck -p/-fy /dev/disk/by-partlabel/zone1_data</code>；仍应避免硬杀 zone（先 sync/umount）；详见 <code>docs/virtio-blk-ext4-recovery-slow.md</code></td>
+</tr>
+<tr>
+<td>zone1 早期 RCU stall</td>
+<td><code>crypto_algapi_init → kick_all_cpus_sync</code> 偶发等待其它 vCPU 的 IPI/SGI 超时（hvisor vgic/SGI 问题，与 ext4 无关）；整板重启重试</td>
 </tr>
 <tr>
 <td>Android 14 / GKI 镜像</td>
@@ -2709,9 +2725,10 @@ bootm 0x500000 - 0x400000
 <h3 id="1710-root-linux-zone">17.10 root Linux 内启动两个 zone<a class="headerlink" href="#1710-root-linux-zone" title="Permanent link">#</a></h3>
 <p>正常启动由 zone0 rootfs 内的 systemd 服务自动完成：</p>
 <ul>
-<li><code>hvisor-virtio.service</code>：加载 <code>hvisor.ko</code> 并执行 <code>hvisor virtio start /opt/hvisor/configs/zones-npu-android.json</code>；</li>
+<li><code>hvisor-virtio.service</code>：加载 <code>hvisor.ko</code> 并执行 <code>hvisor virtio start /opt/hvisor/configs/zones-npu-android.json</code>，随后 <code>wait-virtio-ready.sh</code> 起两个 console reader（并写 <code>/run/hvisor-zone1.pty</code>、<code>/run/hvisor-zone2.pty</code>）；</li>
 <li><code>hvisor-dclk.service</code>：设置 zone2 display 所需 dclk；</li>
-<li><code>hvisor-zones.service</code>：等 virtio 就绪后依次启动 zone1/zone2；</li>
+<li><code>hvisor-zones.service</code>：等 virtio 就绪后先对 <code>zone1_data</code>（<code>/dev/disk/by-partlabel/zone1_data</code>，ext4 on virtio-blk）做 <code>e2fsck -p</code>（失败回退 <code>e2fsck -fy</code>）再依次启动 zone1/zone2，避免 zone1 挂载时在 virtio-blk 上做慢速 journal recovery；</li>
+<li><code>hvisor-gpu-rebind.service</code>：等 zone2 首次 GPU probe 失败后注入 rebind（§10.4）；</li>
 <li><code>zone0-net.service</code> / <code>zone0-dhcp.service</code>：创建 br0/tap0/tap1 和 DHCP。</li>
 </ul>
 <p>手工调试：</p>

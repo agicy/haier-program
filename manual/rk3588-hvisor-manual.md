@@ -612,7 +612,7 @@ sync
 
 1. UART2 接好（1500000 8N1）并上电；U-Boot 打印 `Hit key to stop autoboot('CTRL+C'): 5`，不按键则执行 `bootcmd`：`distro_bootcmd` 扫描 bootable 分区（`hvisor_boot`，第 5 分区）并加载其根目录的 `boot.scr`；
 2. `boot.scr` 依次加载 `hvisor.bin@0x500000`、`sysoul_iron.dtb@0x400000`、`zone0.dtb@0x21000000`、`Image@0x21400000`、`zone0-initramfs.cpio.gz@0x24000000`，然后 `bootm 0x500000 - 0x400000`；后续地址见 §5.2；
-3. 看到 hvisor 日志、zone0 Linux 启动；systemd 服务依次拉起 `hvisor-virtio` → `hvisor-dclk` → `hvisor-zones` → `zone0-dhcp`，zone1/zone2 自动启动；
+3. 看到 hvisor 日志、zone0 Linux 启动；systemd 服务依次拉起 `hvisor-virtio` → `hvisor-dclk` → `hvisor-zones` → `zone0-dhcp`，zone1/zone2 自动启动（`hvisor-zones` 启动 zone1 前会先对 `zone1_data` 分区做 `e2fsck -p/-fy`，见 §14/§15、`docs/virtio-blk-ext4-recovery-slow.md`）；
 4. 网络验证（主机 192.168.255.1）：`ping 192.168.255.2/3/4`；`curl -s http://192.168.255.3:8080/api/status`；
 5. Android 验证：`/var/log/hvisor/zone2-console.log`（在 zone0 上），等 `sys.boot_completed=1`；
 6. **Android GPU 首次 probe 失败（已知问题，已由 zone0 服务自动处理）**：zone2 冷启动时第一次 GPU probe 可能失败（zone2 日志 `Failed to soft-reset GPU` / `probe of fb000000.gpu failed`，SurfaceFlinger 崩溃循环、`sys.boot_completed` 为空）。zone0 的 `hvisor-gpu-rebind.service`（`/opt/hvisor/gpu-rebind.sh`）会在 `hvisor-zones.service` 之后自动等该失败标记出现，向 zone2 console pty（`/run/hvisor-zone2.pty`，回退 `/dev/pts/1`）注入 `su 0 sh -c 'echo fb000000.gpu > /sys/bus/platform/drivers/mali/bind'`，直到日志出现 `Probed as mali0`；若 GPU 自行 probe 成功则直接退出。详见 §10.4。
@@ -923,6 +923,8 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 | U-Boot 不进 hvisor | boot.scr 路径、ext4 读取、`hvisor_boot` 是否 bootable（`distro_bootcmd` 只扫描 bootable 分区）、环境变量 |
 | hvisor 启动后 zone0 挂起 | kernel/DTB/initramfs 地址（0x21000000/0x21400000/0x24000000）、hvisor_boot 文件、串口 |
 | zone1 起不来 | hvisor-tool、内存/CPU、virtio/SCMI、kernel/DTB |
+| zone1 启动卡几十秒在 `mount /data`（`EXT4-fs (vdb): recovery complete` 很晚才出现） | `zone1_data` 非正常关机后带 `needs_recovery`，mount 时 journal recovery 在 virtio-blk 上很慢（实测 ~50s）；`hvisor-zones.service` 启动 zone1 前已自动 `e2fsck -p/-fy /dev/disk/by-partlabel/zone1_data`；也可在 zone1 未运行时手动 e2fsck；避免硬杀 zone（先 sync/umount）。详见 `docs/virtio-blk-ext4-recovery-slow.md` |
+| zone1 起不来且日志停在 `vendor storage`/`crypto_algapi_init` 附近，出现 `rcu_sched self-detected stall`、`smp_call_function_many_cond`/`kick_all_cpus_sync` | 已知 hvisor vgic guest SGI/IPI 投递偶发卡住（与 ext4 无关）；整板重启重试；详见 `docs/virtio-blk-ext4-recovery-slow.md` §6 |
 | Android 起不来 / SurfaceFlinger 崩溃循环 | 先看是否 GPU 首次 probe 失败（`Failed to soft-reset GPU`）以及 `hvisor-gpu-rebind.service` 是否成功（`Probed as mali0`）；必要时手动 `rebind-gpu.sh`（§7.6、§10.4） |
 | Android 挂载 /data 失败 | fstab `/dev/block/vdb1`、SELinux 标签、userdata GPT、vold/checkpoint |
 | AMP 无 UART | CONFIG_AMP、amp 分区、UART5 1.5M、GPIO4_D4/D5 |
@@ -939,6 +941,8 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 | MiniLoaderAll | 必须含 rkbin DDR init（`ddr-v1.`，≥ 400,000 B）；2026-12-29 的 358,848 B 坏 loader 已废弃 |
 | zone2 GPU 首次 probe | 冷启动可能失败导致 SurfaceFlinger 崩溃循环；zone0 `hvisor-gpu-rebind.service` 在启动时自动 rebind（§10.4），主机侧 `program/build/rebind-gpu.sh` 可手动触发（§7.6） |
 | zone2 wakelock 服务 | 新 vendor `init.rk30board.rc` 已 import `init.sysoul.rc`；若仍被 SELinux 拒绝，可在 zone2 console 用 `su 0` 手动设置旋转/亮度/wake_lock |
+| zone1_data ext4（virtio-blk） | 非正常关机后带 `needs_recovery`，mount 时 journal recovery 经 virtio-blk 很慢（实测 ~50s）；`hvisor-zones.service` 启动 zone1 前自动 `e2fsck -p/-fy /dev/disk/by-partlabel/zone1_data`；仍应避免硬杀 zone（先 sync/umount）；详见 `docs/virtio-blk-ext4-recovery-slow.md` |
+| zone1 早期 RCU stall | `crypto_algapi_init → kick_all_cpus_sync` 偶发等待其它 vCPU 的 IPI/SGI 超时（hvisor vgic/SGI 问题，与 ext4 无关）；整板重启重试 |
 | Android 14 / GKI 镜像 | 当前系统使用；GKI split boot、non-A/B、preflight 通过 |
 | Android guest | 当前系统可用 |
 | Android userdata 独立盘 | 当前系统使用；fstab/SELinux/FBE |
@@ -1212,9 +1216,10 @@ bootm 0x500000 - 0x400000
 
 正常启动由 zone0 rootfs 内的 systemd 服务自动完成：
 
-- `hvisor-virtio.service`：加载 `hvisor.ko` 并执行 `hvisor virtio start /opt/hvisor/configs/zones-npu-android.json`；
+- `hvisor-virtio.service`：加载 `hvisor.ko` 并执行 `hvisor virtio start /opt/hvisor/configs/zones-npu-android.json`，随后 `wait-virtio-ready.sh` 起两个 console reader（并写 `/run/hvisor-zone1.pty`、`/run/hvisor-zone2.pty`）；
 - `hvisor-dclk.service`：设置 zone2 display 所需 dclk；
-- `hvisor-zones.service`：等 virtio 就绪后依次启动 zone1/zone2；
+- `hvisor-zones.service`：等 virtio 就绪后先对 `zone1_data`（`/dev/disk/by-partlabel/zone1_data`，ext4 on virtio-blk）做 `e2fsck -p`（失败回退 `e2fsck -fy`）再依次启动 zone1/zone2，避免 zone1 挂载时在 virtio-blk 上做慢速 journal recovery；
+- `hvisor-gpu-rebind.service`：等 zone2 首次 GPU probe 失败后注入 rebind（§10.4）；
 - `zone0-net.service` / `zone0-dhcp.service`：创建 br0/tap0/tap1 和 DHCP。
 
 手工调试：

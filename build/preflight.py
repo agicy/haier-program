@@ -897,6 +897,10 @@ def check_rootfs_services() -> None:
         ok("start-zones.sh uses idempotent zone list/start")
     else:
         warn("start-zones.sh is not the idempotent zone list/start variant")
+    if "e2fsck" in script and "zone1_data" in script:
+        ok("start-zones.sh repairs zone1_data (e2fsck) before zone1 start")
+    else:
+        warn("start-zones.sh does not run e2fsck on zone1_data")
     for img, label in ((z0, "zone0"), (z1, "zone1")):
         if debugfs_exists(img, "/.resized"):
             ok(f"{label} rootfs has /.resized marker")

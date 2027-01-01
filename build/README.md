@@ -225,9 +225,12 @@ zone0 启动时由 `zone0-net.service` 建 bridge/tap，`hvisor-virtio.service`
 journal 里的 pty 编号为 zone1/zone2 各启动一个 console reader（避免 guest
 console 背压），然后 touch `/run/hvisor-virtio.ready`。随后
 `hvisor-dclk.service` 用 `clkset` 把 root 侧真实 `dclk_vop3` 设为
-62,526,316 Hz，`hvisor-zones.service` 再幂等启动 zone1/zone2，最后由
+62,526,316 Hz，`hvisor-zones.service` 再幂等启动 zone1/zone2（启动 zone1
+前先对 `/dev/disk/by-partlabel/zone1_data` 执行 `e2fsck -p/-fy`，避免
+virtio-blk 上的 ext4 journal recovery 耗时几十秒），最后由
 `zone0-dhcp.service`（dnsmasq）按 MAC 固定分配 `192.168.255.3`（zone1）和
-`192.168.255.4`（zone2）。
+`192.168.255.4`（zone2）。`hvisor-gpu-rebind.service` 在 zone2 首次 GPU
+probe 失败时自动 rebind（§7.6）。
 
 ## 重要约束
 
