@@ -654,6 +654,7 @@ sync
 - `/data`：zone0_data 的 overlay upper/work；
 - hvisor-tool、`hvisor.ko`、zone 配置；
 - 网络：zone0 管理网，zone1/zone2 的 virtio-net；
+- 登录（与 zone1 同一份 Debian 12 base）：`firefly` / `firefly`（`sudo` 组，`%sudo ALL=(ALL) NOPASSWD: ALL`）；`root` 密码锁定（`/etc/shadow` 为 `root:*`）；UART2 串口无登录提示，base 把 `serial-getty@.service` 的 `ExecStart` 改成了 `- /bin/sh -c '/bin/bash -l </dev/%I >/dev/%I 2>&1'`，直接给 root bash；
 - **不在这里跑 RKLLM/Python 模型**；AI 服务在 zone1。
 
 ---
@@ -664,6 +665,8 @@ sync
 - RKNN runtime：`librknnrt.so`、`rknn_server`；
 - RKLLM runtime：`librkllmrt.so` 1.3.0；
 - MiniCPM4 模型在 zone1 rootfs 的 `/opt/rkllm-web/models/`（由 `make-rootfs.sh` 写入）；
+- 登录：`firefly` / `firefly`（`sudo` 组，`%sudo ALL=(ALL) NOPASSWD: ALL`）；`root` 密码锁定（`/etc/shadow` 为 `root:*`）；`ssh.service` 已启用（`ssh firefly@192.168.255.3`）；
+- 控制台：cmdline 的 `console=hvc0` 触发 `serial-getty@hvc0.service`，base 改了 `serial-getty@.service` 的 `ExecStart`（`/bin/bash -l` 而非 `agetty`），所以 hvc0 console 直接是 root bash（`root@firefly:/#`），不需要密码；
 
 | 项 | 值 |
 |---|---|
@@ -926,6 +929,7 @@ NPU 的 `clocks`/`resets`/`power-domains` 分别引用 `&scmi_clk`、`&scmi_rst`
 | zone1 起不来且日志停在 `vendor storage`/`crypto_algapi_init` 附近，出现 `rcu_sched self-detected stall`、`smp_call_function_many_cond`/`kick_all_cpus_sync` | 已知 hvisor vgic guest SGI/IPI 投递偶发卡住（与 ext4 无关）；整板重启重试；详见 `docs/virtio-blk-ext4-recovery-slow.md` §6 |
 | Android 起不来 / SurfaceFlinger 崩溃循环 | 先看是否 GPU 首次 probe 失败（`Failed to soft-reset GPU`）以及 `hvisor-gpu-rebind.service` 是否成功（`Probed as mali0`）；必要时手动 `rebind-gpu.sh`（§7.6、§10.4） |
 | Android 挂载 /data 失败 | fstab `/dev/block/vdb1`、SELinux 标签、userdata GPT、vold/checkpoint |
+| 想在 zone0 上交互查看 zone1/zone2 console（没有 `screen`/`picocom`） | base 自带 BusyBox `microcom`：`/bin/busybox microcom /dev/pts/N`（pty 编号看 `/run/hvisor-zone{1,2}.pty`，先停掉 `wait-virtio-ready.sh` 起的 `cat` reader，否则抢字节）；或写 pty 注入命令 + `tail /var/log/hvisor/zoneX-console.log`（§17.10） |
 | AMP 无 UART | CONFIG_AMP、amp 分区、UART5 1.5M、GPIO4_D4/D5 |
 | `/api/chat` 503 | `RKLLM_MODEL_PATH`、模型文件、`librkllmrt.so`、模型版本 |
 | `/api/status` tok_s 为 null | 还没有完成一次推理；跑一次后再看 |
@@ -1206,7 +1210,7 @@ ext4load mmc 0:5 0x24000000 zone0-initramfs.cpio.gz
 bootm 0x500000 - 0x400000
 ```
 
-5. 看到 hvisor 日志、zone0 内核启动、登录提示。
+5. 看到 hvisor 日志、zone0 内核启动，随后直接出现 root bash 提示（`root@firefly:/#`；base 改过 serial-getty，串口无登录提示）。
 6. 若没进 hvisor：
    - 确认 `hvisor_boot` 分区号、ext4 读取、GPT 中 `hvisor_boot` 是否 bootable（`part list mmc 0 -bootable devplist; printenv devplist` 应输出 5）；
    - `printenv bootcmd`/`bootdelay`；本 U-Boot 为 `CONFIG_ENV_IS_NOWHERE`（`Using default environment`），旧环境覆盖时 `env default -a`；
@@ -1242,6 +1246,13 @@ nohup ./hvisor virtio start ./configs/zones-npu-android.json \
 - `zones-npu-android.json` 是 virtio 后端设备/内存配置；`zone1-linux-npu.json` 和 `zone2-android.json` 是各自 zone 配置；
 - `virtio start` 必须先于 `zone start`；
 - 控制台日志由 `wait-virtio-ready.sh` 导出到 `/var/log/hvisor/zone1-console.log` 和 `/var/log/hvisor/zone2-console.log`；
+- guest console 是 hvisor-tool 创建的 pty，编号记录在 `/run/hvisor-zone1.pty`、`/run/hvisor-zone2.pty`；需要交互 attach（类似 `screen /dev/pts/N`）时，Debian base 里**没有** `screen`/`tmux`/`minicom`/`picocom`/`socat`，但自带 BusyBox 1.35.0 的 `microcom`：先停掉占用该 pty 的 `cat` reader（否则和 microcom 抢字节；退出后 reader 不会自动恢复，重启 `hvisor-virtio` 才会重建），再打开：
+  ```bash
+  P=$(cat /run/hvisor-zone2.pty)
+  pkill -f "cat $P"
+  /bin/busybox microcom "$P"     # 用法：busybox microcom [-s SPEED] [-d DELAY] [-t TIMEOUT] [-X] [-o OUTFILE] TTY
+  ```
+  不想 attach 就继续用写 `/dev/pts/N` 注入命令 + `tail` 日志的方式（§10.4 的 `gpu-rebind.sh`）；base 里也有 `python3.11` 和 util-linux 的 `script`（`script` 是新建 pty 录会话，不能 attach 已有 `/dev/pts/N`）；
 - 停 zone：`/opt/hvisor/hvisor zone shutdown -id 2`、`/opt/hvisor/hvisor zone shutdown -id 1`；
 - zone2 启动后若 SurfaceFlinger 崩溃循环、`sys.boot_completed` 为空，多半是 GPU 首次 probe 失败：zone0 的 `hvisor-gpu-rebind.service` 会在启动时自动 rebind（§10.4）；也可在主机执行 `program/build/rebind-gpu.sh`（§7.6）。
 

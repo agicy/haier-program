@@ -139,6 +139,8 @@
 <li>RKNN runtime：<code>librknnrt.so</code>、<code>rknn_server</code>；</li>
 <li>RKLLM runtime：<code>librkllmrt.so</code> 1.3.0；</li>
 <li>MiniCPM4 模型在 zone1 rootfs 的 <code>/opt/rkllm-web/models/</code>（由 <code>make-rootfs.sh</code> 写入）；</li>
+<li>登录：<code>firefly</code> / <code>firefly</code>（<code>sudo</code> 组，<code>%sudo ALL=(ALL) NOPASSWD: ALL</code>）；<code>root</code> 密码锁定（<code>/etc/shadow</code> 为 <code>root:*</code>）；<code>ssh.service</code> 已启用（<code>ssh firefly@192.168.255.3</code>）；</li>
+<li>控制台：cmdline 的 <code>console=hvc0</code> 触发 <code>serial-getty@hvc0.service</code>，base 改了 <code>serial-getty@.service</code> 的 <code>ExecStart</code>（<code>/bin/bash -l</code> 而非 <code>agetty</code>），所以 hvc0 console 直接是 root bash（<code>root@firefly:/#</code>），不需要密码；</li>
 </ul>
 <table>
 <thead>

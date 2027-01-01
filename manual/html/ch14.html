@@ -187,6 +187,10 @@
 <td>fstab <code>/dev/block/vdb1</code>、SELinux 标签、userdata GPT、vold/checkpoint</td>
 </tr>
 <tr>
+<td>想在 zone0 上交互查看 zone1/zone2 console（没有 <code>screen</code>/<code>picocom</code>）</td>
+<td>base 自带 BusyBox <code>microcom</code>：<code>/bin/busybox microcom /dev/pts/N</code>（pty 编号看 <code>/run/hvisor-zone{1,2}.pty</code>，先停掉 <code>wait-virtio-ready.sh</code> 起的 <code>cat</code> reader，否则抢字节）；或写 pty 注入命令 + <code>tail /var/log/hvisor/zoneX-console.log</code>（§17.10）</td>
+</tr>
+<tr>
 <td>AMP 无 UART</td>
 <td>CONFIG_AMP、amp 分区、UART5 1.5M、GPIO4_D4/D5</td>
 </tr>

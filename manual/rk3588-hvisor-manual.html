@@ -1935,6 +1935,7 @@ sync
 <li><code>/data</code>：zone0_data 的 overlay upper/work；</li>
 <li>hvisor-tool、<code>hvisor.ko</code>、zone 配置；</li>
 <li>网络：zone0 管理网，zone1/zone2 的 virtio-net；</li>
+<li>登录（与 zone1 同一份 Debian 12 base）：<code>firefly</code> / <code>firefly</code>（<code>sudo</code> 组，<code>%sudo ALL=(ALL) NOPASSWD: ALL</code>）；<code>root</code> 密码锁定（<code>/etc/shadow</code> 为 <code>root:*</code>）；UART2 串口无登录提示，base 把 <code>serial-getty@.service</code> 的 <code>ExecStart</code> 改成了 <code>- /bin/sh -c '/bin/bash -l &lt;/dev/%I &gt;/dev/%I 2&gt;&amp;1'</code>，直接给 root bash；</li>
 <li><strong>不在这里跑 RKLLM/Python 模型</strong>；AI 服务在 zone1。</li>
 </ul>
 <hr>
@@ -1944,6 +1945,8 @@ sync
 <li>RKNN runtime：<code>librknnrt.so</code>、<code>rknn_server</code>；</li>
 <li>RKLLM runtime：<code>librkllmrt.so</code> 1.3.0；</li>
 <li>MiniCPM4 模型在 zone1 rootfs 的 <code>/opt/rkllm-web/models/</code>（由 <code>make-rootfs.sh</code> 写入）；</li>
+<li>登录：<code>firefly</code> / <code>firefly</code>（<code>sudo</code> 组，<code>%sudo ALL=(ALL) NOPASSWD: ALL</code>）；<code>root</code> 密码锁定（<code>/etc/shadow</code> 为 <code>root:*</code>）；<code>ssh.service</code> 已启用（<code>ssh firefly@192.168.255.3</code>）；</li>
+<li>控制台：cmdline 的 <code>console=hvc0</code> 触发 <code>serial-getty@hvc0.service</code>，base 改了 <code>serial-getty@.service</code> 的 <code>ExecStart</code>（<code>/bin/bash -l</code> 而非 <code>agetty</code>），所以 hvc0 console 直接是 root bash（<code>root@firefly:/#</code>），不需要密码；</li>
 </ul>
 <table>
 <thead>
@@ -2366,6 +2369,10 @@ cat /sys/kernel/debug/pm_genpd/pm_genpd_summary | grep -E '^gpu |genpd:3:hvisor-
 <td>fstab <code>/dev/block/vdb1</code>、SELinux 标签、userdata GPT、vold/checkpoint</td>
 </tr>
 <tr>
+<td>想在 zone0 上交互查看 zone1/zone2 console（没有 <code>screen</code>/<code>picocom</code>）</td>
+<td>base 自带 BusyBox <code>microcom</code>：<code>/bin/busybox microcom /dev/pts/N</code>（pty 编号看 <code>/run/hvisor-zone{1,2}.pty</code>，先停掉 <code>wait-virtio-ready.sh</code> 起的 <code>cat</code> reader，否则抢字节）；或写 pty 注入命令 + <code>tail /var/log/hvisor/zoneX-console.log</code>（§17.10）</td>
+</tr>
+<tr>
 <td>AMP 无 UART</td>
 <td>CONFIG_AMP、amp 分区、UART5 1.5M、GPIO4_D4/D5</td>
 </tr>
@@ -2712,7 +2719,7 @@ ext4load mmc 0:5 0x24000000 zone0-initramfs.cpio.gz
 bootm 0x500000 - 0x400000
 </code></pre>
 <ol start="5">
-<li>看到 hvisor 日志、zone0 内核启动、登录提示。</li>
+<li>看到 hvisor 日志、zone0 内核启动，随后直接出现 root bash 提示（<code>root@firefly:/#</code>；base 改过 serial-getty，串口无登录提示）。</li>
 <li>若没进 hvisor：
 <ul>
 <li>确认 <code>hvisor_boot</code> 分区号、ext4 读取、GPT 中 <code>hvisor_boot</code> 是否 bootable（<code>part list mmc 0 -bootable devplist; printenv devplist</code> 应输出 5）；</li>
@@ -2748,6 +2755,11 @@ nohup ./hvisor virtio start ./configs/zones-npu-android.json \
 <li><code>zones-npu-android.json</code> 是 virtio 后端设备/内存配置；<code>zone1-linux-npu.json</code> 和 <code>zone2-android.json</code> 是各自 zone 配置；</li>
 <li><code>virtio start</code> 必须先于 <code>zone start</code>；</li>
 <li>控制台日志由 <code>wait-virtio-ready.sh</code> 导出到 <code>/var/log/hvisor/zone1-console.log</code> 和 <code>/var/log/hvisor/zone2-console.log</code>；</li>
+<li>guest console 是 hvisor-tool 创建的 pty，编号记录在 <code>/run/hvisor-zone1.pty</code>、<code>/run/hvisor-zone2.pty</code>；需要交互 attach（类似 <code>screen /dev/pts/N</code>）时，Debian base 里<strong>没有</strong> <code>screen</code>/<code>tmux</code>/<code>minicom</code>/<code>picocom</code>/<code>socat</code>，但自带 BusyBox 1.35.0 的 <code>microcom</code>：先停掉占用该 pty 的 <code>cat</code> reader（否则和 microcom 抢字节；退出后 reader 不会自动恢复，重启 <code>hvisor-virtio</code> 才会重建），再打开：<pre><code class="language-bash">P=$(cat /run/hvisor-zone2.pty)
+pkill -f &quot;cat $P&quot;
+/bin/busybox microcom &quot;$P&quot;     # 用法：busybox microcom [-s SPEED] [-d DELAY] [-t TIMEOUT] [-X] [-o OUTFILE] TTY
+</code></pre>
+不想 attach 就继续用写 <code>/dev/pts/N</code> 注入命令 + <code>tail</code> 日志的方式（§10.4 的 <code>gpu-rebind.sh</code>）；base 里也有 <code>python3.11</code> 和 util-linux 的 <code>script</code>（<code>script</code> 是新建 pty 录会话，不能 attach 已有 <code>/dev/pts/N</code>）；</li>
 <li>停 zone：<code>/opt/hvisor/hvisor zone shutdown -id 2</code>、<code>/opt/hvisor/hvisor zone shutdown -id 1</code>；</li>
 <li>zone2 启动后若 SurfaceFlinger 崩溃循环、<code>sys.boot_completed</code> 为空，多半是 GPU 首次 probe 失败：zone0 的 <code>hvisor-gpu-rebind.service</code> 会在启动时自动 rebind（§10.4）；也可在主机执行 <code>program/build/rebind-gpu.sh</code>（§7.6）。</li>
 </ul>

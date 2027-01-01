@@ -139,6 +139,7 @@
 <li><code>/data</code>：zone0_data 的 overlay upper/work；</li>
 <li>hvisor-tool、<code>hvisor.ko</code>、zone 配置；</li>
 <li>网络：zone0 管理网，zone1/zone2 的 virtio-net；</li>
+<li>登录（与 zone1 同一份 Debian 12 base）：<code>firefly</code> / <code>firefly</code>（<code>sudo</code> 组，<code>%sudo ALL=(ALL) NOPASSWD: ALL</code>）；<code>root</code> 密码锁定（<code>/etc/shadow</code> 为 <code>root:*</code>）；UART2 串口无登录提示，base 把 <code>serial-getty@.service</code> 的 <code>ExecStart</code> 改成了 <code>- /bin/sh -c '/bin/bash -l &lt;/dev/%I &gt;/dev/%I 2&gt;&amp;1'</code>，直接给 root bash；</li>
 <li><strong>不在这里跑 RKLLM/Python 模型</strong>；AI 服务在 zone1。</li>
 </ul>
 <hr>
