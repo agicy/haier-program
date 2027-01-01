@@ -10,7 +10,9 @@ program/
 │   └── rk3588-hvisor-plan.md          # 总体方案：架构、分区、启动、zone、AMP、服务
 ├── manual/
 │   ├── rk3588-hvisor-manual.md        # 17 章部署手册（Markdown 源）
-│   ├── rk3588-hvisor-manual.html      # 单文件 HTML，SVG 已内联
+│   ├── rk3588-hvisor-manual.html      # 单文件 HTML，CSS/JS/SVG 已内联
+│   ├── html/                          # 分章多页版 HTML（index.html + ch01..ch17.html + assets/）
+│   ├── render-manual-html.py          # 由 Markdown 生成单文件版与分章多页版
 │   ├── rk3588-hvisor-manual-assets/   # Markdown 引用的 7 张 SVG
 │   └── screenshots/                   # 手册渲染截图
 ├── sdk/
@@ -43,7 +45,8 @@ program/
 
 - [总体方案](plan/rk3588-hvisor-plan.md)
 - [部署手册 Markdown](manual/rk3588-hvisor-manual.md)
-- [部署手册 HTML](manual/rk3588-hvisor-manual.html)
+- [部署手册 HTML（单文件）](manual/rk3588-hvisor-manual.html)
+- [部署手册 HTML（分章多页）](manual/html/index.html)
 - [SDK 状态](sdk/sdk-status.md)
 - [virtio-blk ext4 recovery 慢问题报告](docs/virtio-blk-ext4-recovery-slow.md)
 - [构建容器](build/README.md)
@@ -105,6 +108,6 @@ program/build/rebind-gpu.sh
 - 本目录是整理后的副本，原始计划/手册仍保留在 `~/workspace/`；
 - `~/workspace/program` 是指向本目录的符号链接；
 - 手册 Markdown 的图片使用相对路径 `rk3588-hvisor-manual-assets/...`，请保持手册和 assets 目录同级；
-- 手册 HTML 由 Markdown 生成：`python3 -m pip install markdown-it-py && python3 manual/render-manual-html.py`；
+- 手册 HTML 由 Markdown 生成：`python3 -m pip install markdown-it-py && python3 manual/render-manual-html.py`，同时输出单文件 `rk3588-hvisor-manual.html` 和分章多页版 `manual/html/`（共享 `manual/html/assets/` 的 CSS/JS）；
 - 大输入/预编译产物见 `inputs.md`；不要把 original SDK 或 Debian base 镜像复制进本仓库；
 - 不要在此目录写入密钥、密码、序列号或现场凭据。

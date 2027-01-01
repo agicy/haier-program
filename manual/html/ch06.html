@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6. 编译与产物 — RK3588 hvisor 多 zone 部署手册</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/multipage.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">RK</div>
+      <div><strong>hvisor 多 zone</strong><span>RK3588 部署手册</span></div>
+    </div>
+    <div class="side-version">Android 14 · GKI</div>
+    <nav class="toc"><div class="toc">
+<ul>
+<li><a href="index.html">封面与目录</a></li>
+<li><a href="ch01.html">1. 概述</a>
+<ul>
+<li><a href="ch01.html#11">1.1 目标</a></li>
+<li><a href="ch01.html#12">1.2 读者</a></li>
+<li><a href="ch01.html#13">1.3 术语</a></li>
+</ul>
+</li>
+<li><a href="ch02.html">2. 版本与硬件</a>
+<ul>
+<li><a href="ch02.html#21">2.1 硬件</a></li>
+<li><a href="ch02.html#22">2.2 软件基线</a></li>
+</ul>
+</li>
+<li><a href="ch03.html">3. 总体架构</a></li>
+<li><a href="ch04.html">4. 分区方案</a>
+<ul>
+<li><a href="ch04.html#41">4.1 三个系统盘 + 三个数据盘</a></li>
+<li><a href="ch04.html#42-host-gpt">4.2 Host GPT</a></li>
+<li><a href="ch04.html#43-zone2_android-8gib-gpt">4.3 zone2_android 系统盘（8GiB，嵌套 GPT）</a></li>
+<li><a href="ch04.html#44-zone2_data8gib">4.4 zone2_data（8GiB）</a></li>
+</ul>
+</li>
+<li><a href="ch05.html">5. 启动链</a>
+<ul>
+<li><a href="ch05.html#51-u-boot">5.1 U-Boot</a></li>
+<li><a href="ch05.html#52">5.2 地址</a></li>
+<li><a href="ch05.html#53-amp">5.3 AMP</a></li>
+</ul>
+</li>
+<li><a class="active" href="ch06.html">6. 编译与产物</a>
+<ul>
+<li><a href="ch06.html#61-hvisor">6.1 hvisor</a></li>
+<li><a href="ch06.html#62-hvisor-tool">6.2 hvisor-tool</a></li>
+<li><a href="ch06.html#63-amp">6.3 AMP</a></li>
+<li><a href="ch06.html#64-minicpm4">6.4 MiniCPM4 模型</a></li>
+<li><a href="ch06.html#65-rootfs">6.5 rootfs</a></li>
+<li><a href="ch06.html#66-u-boot-bootscr">6.6 U-Boot 与 boot.scr</a></li>
+<li><a href="ch06.html#67-linux-kernelzone0zone1">6.7 Linux kernel（zone0/zone1）</a></li>
+<li><a href="ch06.html#68-android-guestandroid-14-gki">6.8 Android guest（Android 14 / GKI）</a></li>
+<li><a href="ch06.html#69">6.9 前端</a></li>
+<li><a href="ch06.html#610-updateimg">6.10 update.img 与分区镜像</a></li>
+</ul>
+</li>
+<li><a href="ch07.html">7. 烧写与首次部署</a>
+<ul>
+<li><a href="ch07.html#71">7.1 烧录制品与校验</a></li>
+<li><a href="ch07.html#72">7.2 工具与连接</a></li>
+<li><a href="ch07.html#73-loader-maskrom">7.3 进入 Loader / Maskrom 模式</a></li>
+<li><a href="ch07.html#74-updateimg">7.4 update.img 烧录（最小整包，只更新启动链）</a></li>
+<li><a href="ch07.html#75-direct-11-loader">7.5 direct 分区烧录（11 个分区 + loader）</a></li>
+<li><a href="ch07.html#76-gpu-rebind">7.6 首次启动、验证与 GPU rebind</a></li>
+<li><a href="ch07.html#77">7.7 烧录与启动故障对照</a></li>
+</ul>
+</li>
+<li><a href="ch08.html">8. zone0：根 Linux</a></li>
+<li><a href="ch09.html">9. zone1：AI Linux</a>
+<ul>
+<li><a href="ch09.html#91">9.1 推理服务</a></li>
+<li><a href="ch09.html#92-virtio-scmi">9.2 VirtIO-SCMI 配置</a></li>
+</ul>
+</li>
+<li><a href="ch10.html">10. zone2：Android guest</a>
+<ul>
+<li><a href="ch10.html#101">10.1 系统盘</a></li>
+<li><a href="ch10.html#102-userdata">10.2 userdata</a></li>
+<li><a href="ch10.html#103-android-14">10.3 Android 14</a></li>
+<li><a href="ch10.html#104-zone2-gpu-probe-rebind">10.4 zone2 GPU 首次 probe 失败与自动 rebind</a></li>
+</ul>
+</li>
+<li><a href="ch11.html">11. RT-Thread AMP</a></li>
+<li><a href="ch12.html">12. Web 与 API</a></li>
+<li><a href="ch13.html">13. 升级、回滚与恢复</a>
+<ul>
+<li><a href="ch13.html#131-hvisor_boot">13.1 hvisor_boot</a></li>
+<li><a href="ch13.html#132-rootfs">13.2 rootfs</a></li>
+<li><a href="ch13.html#133-android">13.3 Android</a></li>
+<li><a href="ch13.html#134-u-boot">13.4 U-Boot 恢复</a></li>
+<li><a href="ch13.html#135-bootloader-loader-maskrom">13.5 Bootloader / 整板恢复（Loader 与 Maskrom）</a></li>
+</ul>
+</li>
+<li><a href="ch14.html">14. 故障排查</a></li>
+<li><a href="ch15.html">15. 已知限制</a></li>
+<li><a href="ch16.html">16. 附录</a>
+<ul>
+<li><a href="ch16.html#161">16.1 分区名</a></li>
+<li><a href="ch16.html#162">16.2 关键路径</a></li>
+<li><a href="ch16.html#163">16.3 部署检查清单</a></li>
+</ul>
+</li>
+<li><a href="ch17.html">17. 端到端操作流程</a>
+<ul>
+<li><a href="ch17.html#171-sdk_origin">17.1 准备主机、目录与 sdk_origin</a></li>
+<li><a href="ch17.html#172-hvisorluanlaihaier">17.2 克隆 hvisor（luanlai/haier 分支）</a></li>
+<li><a href="ch17.html#173-sdk">17.3 解压 SDK 并刷入板级文件</a></li>
+<li><a href="ch17.html#174">17.4 准备预编译输入</a></li>
+<li><a href="ch17.html#175-linux-hvisor-u-boot-dtb-amp">17.5 编译 Linux / hvisor / U-Boot / DTB / AMP</a></li>
+<li><a href="ch17.html#176-android-14-gki">17.6 编译 Android 14 GKI</a></li>
+<li><a href="ch17.html#177">17.7 打包并检查烧录文件</a></li>
+<li><a href="ch17.html#178">17.8 烧写</a></li>
+<li><a href="ch17.html#179-bootscr-5">17.9 启动：boot.scr + 5 秒打断</a></li>
+<li><a href="ch17.html#1710-root-linux-zone">17.10 root Linux 内启动两个 zone</a></li>
+<li><a href="ch17.html#1711-zone">17.11 三个 zone 的网络配置</a></li>
+<li><a href="ch17.html#1712">17.12 服务使用与验证</a></li>
+<li><a href="ch17.html#1713">17.13 一页验收清单</a></li>
+</ul>
+</li>
+</ul>
+</div></nav>
+    <div class="side-note">本手册按当前系统整理：zone0 Linux、zone1 AI Linux、zone2 Android 14、RT-Thread AMP。 · <a href="../rk3588-hvisor-manual.html">单文件版</a></div>
+  </aside>
+  <main class="content">
+    <div class="topbar">
+      <span><a href="index.html">RK3588 hvisor 多 zone 部署手册</a> / 6. 编译与产物</span>
+      <button class="print-btn" onclick="window.print()">打印 / 导出 PDF</button>
+    </div>
+    <article><h2 id="6">6. 编译与产物<a class="headerlink" href="#6" title="Permanent link">#</a></h2>
+<figure class="svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="各组件编译产物与依赖关系">
+  <defs>
+    <marker id="arrow5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .t { font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+      .title { font-size: 23px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #64748b; }
+      .h { font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .b { font-size: 10.5px; fill: #334155; }
+      .s { font-size: 9.5px; fill: #64748b; }
+      .c { font-size: 9.5px; font-family: "JetBrains Mono", Consolas, monospace; fill: #1e3a8a; }
+      .a { stroke: #64748b; stroke-width: 1.4; fill: none; marker-end: url(#arrow5); }
+    </style>
+  </defs>
+  <rect width="1200" height="660" fill="#f8fafc"/>
+  <text x="40" y="42" class="t title">各组件编译产物与依赖关系</text>
+  <text x="40" y="66" class="t sub">hvisor-tool 依赖内核头文件；hvisor.ko 必须与 zone0 内核匹配；boot.scr 和所有 zone 镜像最终进入 eMMC</text>
+
+  <rect x="40" y="94" width="240" height="62" rx="10" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="58" y="118" class="t h">Linux 6.1 SDK</text>
+  <text x="58" y="138" class="t b">kernel / U-Boot / rkbin / 打包工具</text>
+
+  <rect x="300" y="94" width="220" height="62" rx="10" fill="#f0fdfa" stroke="#99f6e4"/>
+  <text x="318" y="118" class="t h">Rust</text>
+  <text x="318" y="138" class="t b">aarch64-unknown-none</text>
+
+  <rect x="540" y="94" width="240" height="62" rx="10" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="558" y="118" class="t h">Android 14 SDK</text>
+  <text x="558" y="138" class="t b">super / boot / recovery / dtbo</text>
+
+  <rect x="800" y="94" width="240" height="62" rx="10" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="818" y="118" class="t h">ARM GNU 工具链</text>
+  <text x="818" y="138" class="t b">arm-none-eabi（AMP）</text>
+
+  <rect x="40" y="204" width="190" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="56" y="228" class="t h">hvisor</text>
+  <text x="56" y="248" class="t b">make all BID=...</text>
+  <text x="56" y="266" class="t c">hvisor.bin</text>
+  <text x="56" y="282" class="t s">luanlai/haier 分支 16/128/7</text>
+
+  <rect x="248" y="204" width="190" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="264" y="228" class="t h">hvisor-tool</text>
+  <text x="264" y="248" class="t b">KDIR=...</text>
+  <text x="264" y="266" class="t c">out/hvisor-tool/hvisor</text>
+  <text x="264" y="282" class="t c">out/hvisor-tool/hvisor.ko</text>
+
+  <rect x="456" y="204" width="190" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="472" y="228" class="t h">U-Boot</text>
+  <text x="472" y="248" class="t b">rk3588_defconfig</text>
+  <text x="472" y="266" class="t c">uboot.img</text>
+  <text x="472" y="282" class="t s">CONFIG_AMP / BOOTDELAY=5</text>
+
+  <rect x="664" y="204" width="190" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="680" y="228" class="t h">kernel 6.1</text>
+  <text x="680" y="248" class="t b">rockchip_linux_defconfig</text>
+  <text x="680" y="266" class="t c">Image / dtbs / modules</text>
+  <text x="680" y="282" class="t s">SCMI / VIRTIO_MMIO</text>
+
+  <rect x="872" y="204" width="168" height="86" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="888" y="228" class="t h">rootfs</text>
+  <text x="888" y="248" class="t b">debootstrap + 预装</text>
+  <text x="888" y="266" class="t c">rootfs.ext4</text>
+  <text x="888" y="282" class="t s">ro + data overlay</text>
+
+  <rect x="40" y="326" width="190" height="80" rx="9" fill="#f0fdf4" stroke="#bbf7d0"/>
+  <text x="56" y="350" class="t h">AMP</text>
+  <text x="56" y="370" class="t b">RT-Thread + arm-none-eabi</text>
+  <text x="56" y="388" class="t c">amp.img</text>
+  <text x="56" y="402" class="t s">load 0x07b00000</text>
+
+  <rect x="248" y="326" width="190" height="80" rx="9" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="264" y="350" class="t h">Android images</text>
+  <text x="264" y="370" class="t b">8GiB 系统盘 / 8GiB data</text>
+  <text x="264" y="388" class="t c">zone2_android.img</text>
+  <text x="264" y="402" class="t c">zone2_data.img</text>
+
+  <rect x="456" y="326" width="190" height="80" rx="9" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="472" y="350" class="t h">boot.scr</text>
+  <text x="472" y="370" class="t b">boot.cmd + mkimage</text>
+  <text x="472" y="388" class="t c">boot.scr</text>
+  <text x="472" y="402" class="t s">0x500000 / 0x400000</text>
+
+  <rect x="664" y="326" width="190" height="80" rx="9" fill="#faf5ff" stroke="#d8b4fe"/>
+  <text x="680" y="350" class="t h">zone JSON + SCMI</text>
+  <text x="680" y="370" class="t b">virtio start / zone start</text>
+  <text x="680" y="388" class="t c">zones-ai-android.json</text>
+  <text x="680" y="402" class="t s">scmi / blk / console / net</text>
+
+  <rect x="872" y="326" width="168" height="80" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="888" y="350" class="t h">frontend</text>
+  <text x="888" y="370" class="t b">原生 HTML/CSS/JS</text>
+  <text x="888" y="388" class="t c">public/</text>
+  <text x="888" y="402" class="t s">无构建</text>
+
+  <rect x="40" y="456" width="430" height="72" rx="9" fill="#dbeafe" stroke="#93c5fd"/>
+  <text x="58" y="482" class="t h">hvisor_boot.ext4（512MiB）</text>
+  <text x="58" y="502" class="t b">hvisor.bin / boot.scr / board.dtb / zone0.dtb / Image / zone1 kernel+DTB</text>
+  <text x="58" y="518" class="t s">ext4；U-Boot 读取；更新前备份</text>
+
+  <rect x="490" y="456" width="250" height="72" rx="9" fill="#fef3c7" stroke="#fcd34d"/>
+  <text x="508" y="482" class="t h">update.img（最小）</text>
+  <text x="508" y="502" class="t b">bootloader + hvisor_boot + amp</text>
+  <text x="508" y="518" class="t s">&gt;4GiB 时改用分区直刷</text>
+
+  <rect x="760" y="456" width="280" height="72" rx="9" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="778" y="482" class="t h">分区直刷</text>
+  <text x="778" y="502" class="t b">rootfs / data / Android system / userdata</text>
+  <text x="778" y="518" class="t s">upgrade_tool / dd / by-partlabel</text>
+
+  <rect x="40" y="566" width="1000" height="54" rx="9" fill="#f0fdf4" stroke="#bbf7d0"/>
+  <text x="58" y="590" class="t h">烧录 → U-Boot（5s）→ boot.scr → bootm → zone0 → hvisor virtio start → zone1/zone2</text>
+  <text x="58" y="608" class="t s">编译顺序建议：SDK/工具链 → kernel → U-Boot → hvisor/hvisor-tool → rootfs → AMP → Android → boot.scr/JSON → 打包/直刷。</text>
+
+  <path class="a" d="M 135 156 L 135 204"/>
+  <path class="a" d="M 343 156 L 343 204"/>
+  <path class="a" d="M 551 156 L 551 204"/>
+  <path class="a" d="M 759 156 L 759 204"/>
+  <path class="a" d="M 956 156 L 956 204"/>
+  <path class="a" d="M 343 290 L 343 326"/>
+  <path class="a" d="M 551 290 L 551 326"/>
+  <path class="a" d="M 759 290 L 759 326"/>
+  <path class="a" d="M 956 290 L 956 326"/>
+</svg>
+<figcaption>图 6-1 各组件编译产物与依赖关系</figcaption></figure>
+<h3 id="61-hvisor">6.1 hvisor<a class="headerlink" href="#61-hvisor" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd ~/data/haier/hvisor
+# luanlai/haier 已固定到 e92d73ae；升级分支后同步重编 hvisor-tool
+git checkout e92d73aef24cfd77401bceb8542589a6afc3d6ab
+make BID=aarch64/sysoul_x3300 defconfig
+make all BID=aarch64/sysoul_x3300
+</code></pre>
+<p>产物：<code>target/aarch64-unknown-none/release/hvisor.bin</code>。</p>
+<h3 id="62-hvisor-tool">6.2 hvisor-tool<a class="headerlink" href="#62-hvisor-tool" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd ~/data/haier/hvisor
+make -C hvisor-tool all ARCH=arm64 LOG=LOG_INFO \
+  KDIR=~/data/haier/linux61_sdk/kernel-6.1 \
+  VIRTIO_SCMI=y OUTPUT_DIR=~/data/haier/out/hvisor-tool
+</code></pre>
+<p>产物：<code>out/hvisor-tool/hvisor</code>、<code>out/hvisor-tool/hvisor.ko</code>。hvisor 与 hvisor-tool 的 magic/MAX_DEVS 必须一致；也可以直接运行 <code>program/build/run.sh</code>，脚本会在容器内完成这两步。</p>
+<h3 id="63-amp">6.3 AMP<a class="headerlink" href="#63-amp" title="Permanent link">#</a></h3>
+<p>由 <code>program/build/make-amp.sh</code> 从 Linux SDK 自带的 RT-Thread 源码（<code>rtos/bsp/rockchip/rk3588-mcu</code> + <code>common</code> + <code>hal/</code>）编译并打包：</p>
+<pre><code class="language-bash">~/data/haier/program/build/make-amp.sh
+</code></pre>
+<p>由 <code>hvisor-builder:22.04</code> 镜像内置的 <code>arm-none-eabi</code> GCC 与 <code>scons</code> 编译（<code>run.sh</code> 在容器内调用 <code>make-amp.sh</code>）；宿主机不需要安装工具链。</p>
+<p>产物：<code>out/final/Image/amp.img</code>（当前 112,128 B，uImage FIT，load 0x07b00000）。未签名；若板端强制 FIT 签名，需要 SDK 的 key/sign_tool。</p>
+<h3 id="64-minicpm4">6.4 MiniCPM4 模型<a class="headerlink" href="#64-minicpm4" title="Permanent link">#</a></h3>
+<ul>
+<li>模型：<code>MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm</code></li>
+<li>大小：604,863,980 B（约 577MiB）</li>
+<li>SHA-256：<code>544c1a1845e789ee49e518eb3ec6a811ba89f97d42bea1215bcf5048a3b89e07</code></li>
+<li>路径：<code>zone1_data/models/</code></li>
+<li>转换：<code>openbmb/MiniCPM4-0.5B</code> + RKLLM toolkit 1.3.0，CPU，W8A8，<code>num_npu_core=3</code>，<code>optimization_level=0</code>，<code>max_context=2048</code></li>
+</ul>
+<h3 id="65-rootfs">6.5 rootfs<a class="headerlink" href="#65-rootfs" title="Permanent link">#</a></h3>
+<ul>
+<li>zone0：Debian 12 + hvisor-tool/hvisor.ko + 工具；</li>
+<li>zone1：Debian 12 + RKNN/RKLLM + Python/Flask+gunicorn + vendor 库 + kernel modules；</li>
+<li>rootfs ro；数据/模型/日志放 data；</li>
+<li>full-root overlay upper 在 data；</li>
+<li>不把模型和前端 devDependencies 放进 rootfs。</li>
+</ul>
+<h3 id="66-u-boot-bootscr">6.6 U-Boot 与 boot.scr<a class="headerlink" href="#66-u-boot-bootscr" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd &lt;SDK&gt;/u-boot
+make sysoul_x3300_defconfig
+# 合并 AMP 配置（rk-amp.config，由 build-in-container.sh 追加并 olddefconfig）
+scripts/kconfig/merge_config.sh .config configs/rk-amp.config
+# 确认：CONFIG_BOOTDELAY=5；CONFIG_CMD_EXT4；CONFIG_AMP / CONFIG_ROCKCHIP_AMP
+make -j$(nproc)
+COMPRESSION=gzip make u-boot.itb
+</code></pre>
+<ul>
+<li>
+<p><code>uboot.img</code> 是 4 MiB 双份 U-Boot FIT（<code>u-boot.itb</code> 写 0 和 2 MiB 偏移）；<code>trust.img</code> 由 <code>trust_merger</code> 用 SDK/rkbin 的 BL31/OP-TEE 生成；<code>misc.img</code> 为 4 MiB 清零 BCB。</p>
+</li>
+<li>
+<p><strong>U-Boot DTS</strong>：<code>u-boot/arch/arm/dts/rk3588-sysoul_x3300.dts</code> 的 <code>chosen { u-boot,spl-boot-order = &amp;sdhci, &amp;spi_nand, &amp;spi_nor; }</code> 让 SPL 只从 eMMC 启动、不探测已禁用的 TF 卡槽（TF 卡槽与 UART5 M0 共用 GPIO4_D4/D5）。改后需重编 SPL 与 U-Boot。</p>
+</li>
+<li>
+<p><strong>MiniLoaderAll.bin</strong>：由 rkbin DDR init + USB plug + 本树 U-Boot SPL 经 <code>scripts/spl.sh</code>/<code>boot_merger</code> 生成（<code>build-in-container.sh</code>）。<strong>不要传 <code>--tpl</code></strong>：本树 <code>tpl/u-boot-tpl.bin</code> 只是约 1 KiB 的 tiny TPL，<code>spl.sh</code> 会用它替换 rkbin FlashData 的 DDR init，生成无法拉起 DRAM 的 loader（358,848 B，2026-12-29 的故障版本）。正确的 loader 必须 ≥ 400,000 B 且包含 <code>ddr-v1.</code>（当前 510,400 B），<code>preflight.py</code> 与烧录脚本都会校验。</p>
+</li>
+<li>
+<p><code>boot.cmd</code>（<code>hvisor_boot</code> 为 GPT 第 5 分区）：</p>
+<pre><code class="language-text">ext4load mmc 0:5 0x500000 hvisor.bin
+ext4load mmc 0:5 0x400000 sysoul_iron.dtb
+ext4load mmc 0:5 0x21000000 zone0.dtb
+ext4load mmc 0:5 0x21400000 Image
+ext4load mmc 0:5 0x24000000 zone0-initramfs.cpio.gz
+bootm 0x500000 - 0x400000
+</code></pre>
+</li>
+<li>
+<p>生成 <code>boot.scr</code>（必须用本树 <code>tools/mkimage</code>）：</p>
+<pre><code class="language-bash">mkimage -A arm64 -T script -C none -n &quot;hvisor boot&quot; -d boot.cmd boot.scr
+</code></pre>
+</li>
+<li>
+<p><strong>U-Boot 如何找到 <code>boot.scr</code></strong>：本 U-Boot 的默认 <code>bootcmd</code> 是 Rockchip 的 <code>RKIMG_BOOTCOMMAND</code>（<code>boot_android ...; boot_fit; bootrkp; run distro_bootcmd;</code>），其中 <code>distro_bootcmd</code> 用 <code>part list mmc 0 -bootable</code> 找可启动分区并在其根目录查找 <code>boot.scr</code>。因此 <code>parameter.txt</code> 必须把 <code>hvisor_boot</code> 标为 bootable：<code>0x00100000@0x0000a000(hvisor_boot:bootable)</code>（<code>inputs/parameter.txt</code> 已包含）；GPT 由 <code>update.img</code> 里的 <code>parameter.txt</code>（<code>UF</code>）或 <code>upgrade_tool DI -p parameter.txt</code> 生成。若 <code>hvisor_boot</code> 没有 bootable 标志，U-Boot 不会扫描第 5 分区，会停在 <code>=&gt;</code> prompt。</p>
+</li>
+<li>
+<p><code>CONFIG_BOOTDELAY=5</code>：串口打印 <code>Hit key to stop autoboot('CTRL+C'): 5</code>，5 秒内按键进 prompt，否则执行 <code>bootcmd</code>。</p>
+</li>
+<li>
+<p>本构建未启用持久化环境（<code>CONFIG_ENV_IS_NOWHERE=y</code>），每次启动打印 <code>Using default environment</code>；若旧环境变量覆盖 <code>bootcmd</code>/<code>bootdelay</code>，<code>env default -a</code> 即可。</p>
+</li>
+</ul>
+<h3 id="67-linux-kernelzone0zone1">6.7 Linux kernel（zone0/zone1）<a class="headerlink" href="#67-linux-kernelzone0zone1" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd &lt;SDK&gt;/kernel-6.1
+make ARCH=arm64 sysoul_x3300_defconfig
+# 确认：
+# CONFIG_ARM_SCMI_PROTOCOL=y
+# CONFIG_ARM_SCMI_TRANSPORT_VIRTIO=y
+# CONFIG_COMMON_CLK_SCMI=y / CONFIG_RESET_SCMI=y / CONFIG_ARM_SCMI_POWER_DOMAIN=y
+# CONFIG_VIRTIO_MMIO=y / CONFIG_VIRTIO_BLK=y
+make ARCH=arm64 Image dtbs modules -j$(nproc)
+</code></pre>
+<ul>
+<li>zone0：<code>sysoul_iron.dtb</code>、<code>zone0.dtb</code>；</li>
+<li>zone1：<code>zone1-linux-npu.dtb</code>（RKLLM/NPU）和/或 Android 对应 DTB；</li>
+<li>产物 <code>Image</code>、DTB、<code>modules</code> 放进 <code>hvisor_boot</code> 或 rootfs 的 <code>/lib/modules</code>；</li>
+<li>如果改内核，<code>hvisor.ko</code> 必须用同一内核重新编译。</li>
+</ul>
+<h3 id="68-android-guestandroid-14-gki">6.8 Android guest（Android 14 / GKI）<a class="headerlink" href="#68-android-guestandroid-14-gki" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd ~/data/haier/android14_sdk
+source build/envsetup.sh
+lunch sysoul_x3300-userdebug
+./build.sh -AKC -d rk3588-sysoul_x3300
+</code></pre>
+<ul>
+<li>基线为 Android 14（SDK 34，build <code>UQ1A.240205.004.B1</code>），zone2 使用 GKI split boot：header v4 的 <code>boot.img</code> + <code>init_boot.img</code> + <code>vendor_boot.img</code>。</li>
+<li>非 A/B、单 slot：<code>BOARD_USES_AB_IMAGE=false</code>、<code>AB_OTA_UPDATER=false</code>；<code>super.img</code> 是 sparse，写入分区前由 <code>simg2img</code> 转成 raw LP，不是 A/B 的 <code>_a/_b</code> 分区。</li>
+<li>主要产物：<code>boot.img</code>、<code>init_boot.img</code>、<code>vendor_boot.img</code>、<code>super.img</code>、<code>dtbo.img</code>、<code>vbmeta.img</code>、<code>baseparameter.img</code>、<code>kernel</code>、<code>resource.img</code>、<code>parameter.txt</code>。SDK <code>rockdev</code> 仍会产出 <code>recovery.img</code>/<code>vendor_dlkm.img</code>，但当前 zone2 装配不写 recovery；嵌套 GPT 的 <code>recovery</code>/<code>backup</code>/<code>cache</code> 保留为空，<code>vendor_dlkm</code> 作为 super 逻辑分区。</li>
+<li><code>vendor_boot</code> 的 <code>first_stage_ramdisk/fstab.rk30board</code> 负责 first-stage 挂载；<code>init_boot</code> 提供 generic ramdisk。</li>
+<li><code>androidboot.boot_devices=ffa70000.virtio_mmio,ffa90000.virtio_mmio</code>，Android 侧 <code>/data</code> 是 <code>/dev/block/vdb1</code>；metadata 分区固定 16 MiB，预格式化为 ext4。</li>
+<li>生成后的镜像由 <code>program/build/update-android-zone2.sh</code> 写入 8GiB <code>zone2_android</code> 的嵌套 GPT；<strong>不含 userdata</strong>，userdata 单独放 <code>zone2_data</code>。</li>
+</ul>
+<h3 id="69">6.9 前端<a class="headerlink" href="#69" title="Permanent link">#</a></h3>
+<ul>
+<li>前端在 <code>public/</code>，是原生 HTML/CSS/JS，<strong>不需要编译</strong>；</li>
+<li>Flask <code>static_folder</code> 直接服务，不需要 Node、npm、dist；</li>
+<li>模型和前端 devDependencies 不放进 rootfs；截图工具 Playwright 只在开发机。</li>
+</ul>
+<h3 id="610-updateimg">6.10 update.img 与分区镜像<a class="headerlink" href="#610-updateimg" title="Permanent link">#</a></h3>
+<ul>
+<li><code>update.img</code> 由 <code>make-deploy.sh</code> 用 Rockchip <code>rkImageMaker -RK3588 MiniLoaderAll.bin update.tmp.img update.img</code> 打包；<code>package-file</code> 只含最小启动链（8 个条目）：<pre><code class="language-text">bootloader  MiniLoaderAll.bin
+parameter   parameter.txt
+trust       Image/trust.img
+uboot       Image/uboot.img
+misc        Image/misc.img
+hvisor_boot hvisor_boot.ext4
+amp         Image/amp.img
+</code></pre>
+</li>
+<li>当前 <code>update.img</code> 为 550,595,146 B（525.1 MiB）；<strong>不含</strong>六个大直刷盘（<code>zone0/zone1 rootfs+data</code>、<code>zone2_android</code>、<code>zone2_data</code>，逻辑大小约 60 GiB）。</li>
+<li>分区直刷用 <code>program/build/flash-full-deploy.sh</code>（<code>upgrade_tool WL &lt;LBA&gt; &lt;img&gt;</code> + <code>UL</code> loader），或在运行中的 root Linux 用 <code>dd</code> 按 <code>by-partlabel</code> 写入；LBA 以 <code>parameter.txt</code> 为准。</li>
+<li>两种烧录方式的完整流程、Loader/Maskrom 处理、校验和故障对照见 §7。</li>
+</ul>
+<hr>
+
+<nav class="pager" aria-label="章节导航"><a class="prev" href="ch05.html">&larr; 5. 启动链</a><a class="home" href="index.html">目录</a><a class="next" href="ch07.html">7. 烧写与首次部署 &rarr;</a></nav>
+</article>
+    <div class="article-footer">RK3588 hvisor 多 zone 部署手册</div>
+  </main>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>

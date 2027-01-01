@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>17. 端到端操作流程 — RK3588 hvisor 多 zone 部署手册</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/multipage.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">RK</div>
+      <div><strong>hvisor 多 zone</strong><span>RK3588 部署手册</span></div>
+    </div>
+    <div class="side-version">Android 14 · GKI</div>
+    <nav class="toc"><div class="toc">
+<ul>
+<li><a href="index.html">封面与目录</a></li>
+<li><a href="ch01.html">1. 概述</a>
+<ul>
+<li><a href="ch01.html#11">1.1 目标</a></li>
+<li><a href="ch01.html#12">1.2 读者</a></li>
+<li><a href="ch01.html#13">1.3 术语</a></li>
+</ul>
+</li>
+<li><a href="ch02.html">2. 版本与硬件</a>
+<ul>
+<li><a href="ch02.html#21">2.1 硬件</a></li>
+<li><a href="ch02.html#22">2.2 软件基线</a></li>
+</ul>
+</li>
+<li><a href="ch03.html">3. 总体架构</a></li>
+<li><a href="ch04.html">4. 分区方案</a>
+<ul>
+<li><a href="ch04.html#41">4.1 三个系统盘 + 三个数据盘</a></li>
+<li><a href="ch04.html#42-host-gpt">4.2 Host GPT</a></li>
+<li><a href="ch04.html#43-zone2_android-8gib-gpt">4.3 zone2_android 系统盘（8GiB，嵌套 GPT）</a></li>
+<li><a href="ch04.html#44-zone2_data8gib">4.4 zone2_data（8GiB）</a></li>
+</ul>
+</li>
+<li><a href="ch05.html">5. 启动链</a>
+<ul>
+<li><a href="ch05.html#51-u-boot">5.1 U-Boot</a></li>
+<li><a href="ch05.html#52">5.2 地址</a></li>
+<li><a href="ch05.html#53-amp">5.3 AMP</a></li>
+</ul>
+</li>
+<li><a href="ch06.html">6. 编译与产物</a>
+<ul>
+<li><a href="ch06.html#61-hvisor">6.1 hvisor</a></li>
+<li><a href="ch06.html#62-hvisor-tool">6.2 hvisor-tool</a></li>
+<li><a href="ch06.html#63-amp">6.3 AMP</a></li>
+<li><a href="ch06.html#64-minicpm4">6.4 MiniCPM4 模型</a></li>
+<li><a href="ch06.html#65-rootfs">6.5 rootfs</a></li>
+<li><a href="ch06.html#66-u-boot-bootscr">6.6 U-Boot 与 boot.scr</a></li>
+<li><a href="ch06.html#67-linux-kernelzone0zone1">6.7 Linux kernel（zone0/zone1）</a></li>
+<li><a href="ch06.html#68-android-guestandroid-14-gki">6.8 Android guest（Android 14 / GKI）</a></li>
+<li><a href="ch06.html#69">6.9 前端</a></li>
+<li><a href="ch06.html#610-updateimg">6.10 update.img 与分区镜像</a></li>
+</ul>
+</li>
+<li><a href="ch07.html">7. 烧写与首次部署</a>
+<ul>
+<li><a href="ch07.html#71">7.1 烧录制品与校验</a></li>
+<li><a href="ch07.html#72">7.2 工具与连接</a></li>
+<li><a href="ch07.html#73-loader-maskrom">7.3 进入 Loader / Maskrom 模式</a></li>
+<li><a href="ch07.html#74-updateimg">7.4 update.img 烧录（最小整包，只更新启动链）</a></li>
+<li><a href="ch07.html#75-direct-11-loader">7.5 direct 分区烧录（11 个分区 + loader）</a></li>
+<li><a href="ch07.html#76-gpu-rebind">7.6 首次启动、验证与 GPU rebind</a></li>
+<li><a href="ch07.html#77">7.7 烧录与启动故障对照</a></li>
+</ul>
+</li>
+<li><a href="ch08.html">8. zone0：根 Linux</a></li>
+<li><a href="ch09.html">9. zone1：AI Linux</a>
+<ul>
+<li><a href="ch09.html#91">9.1 推理服务</a></li>
+<li><a href="ch09.html#92-virtio-scmi">9.2 VirtIO-SCMI 配置</a></li>
+</ul>
+</li>
+<li><a href="ch10.html">10. zone2：Android guest</a>
+<ul>
+<li><a href="ch10.html#101">10.1 系统盘</a></li>
+<li><a href="ch10.html#102-userdata">10.2 userdata</a></li>
+<li><a href="ch10.html#103-android-14">10.3 Android 14</a></li>
+<li><a href="ch10.html#104-zone2-gpu-probe-rebind">10.4 zone2 GPU 首次 probe 失败与自动 rebind</a></li>
+</ul>
+</li>
+<li><a href="ch11.html">11. RT-Thread AMP</a></li>
+<li><a href="ch12.html">12. Web 与 API</a></li>
+<li><a href="ch13.html">13. 升级、回滚与恢复</a>
+<ul>
+<li><a href="ch13.html#131-hvisor_boot">13.1 hvisor_boot</a></li>
+<li><a href="ch13.html#132-rootfs">13.2 rootfs</a></li>
+<li><a href="ch13.html#133-android">13.3 Android</a></li>
+<li><a href="ch13.html#134-u-boot">13.4 U-Boot 恢复</a></li>
+<li><a href="ch13.html#135-bootloader-loader-maskrom">13.5 Bootloader / 整板恢复（Loader 与 Maskrom）</a></li>
+</ul>
+</li>
+<li><a href="ch14.html">14. 故障排查</a></li>
+<li><a href="ch15.html">15. 已知限制</a></li>
+<li><a href="ch16.html">16. 附录</a>
+<ul>
+<li><a href="ch16.html#161">16.1 分区名</a></li>
+<li><a href="ch16.html#162">16.2 关键路径</a></li>
+<li><a href="ch16.html#163">16.3 部署检查清单</a></li>
+</ul>
+</li>
+<li><a class="active" href="ch17.html">17. 端到端操作流程</a>
+<ul>
+<li><a href="ch17.html#171-sdk_origin">17.1 准备主机、目录与 sdk_origin</a></li>
+<li><a href="ch17.html#172-hvisorluanlaihaier">17.2 克隆 hvisor（luanlai/haier 分支）</a></li>
+<li><a href="ch17.html#173-sdk">17.3 解压 SDK 并刷入板级文件</a></li>
+<li><a href="ch17.html#174">17.4 准备预编译输入</a></li>
+<li><a href="ch17.html#175-linux-hvisor-u-boot-dtb-amp">17.5 编译 Linux / hvisor / U-Boot / DTB / AMP</a></li>
+<li><a href="ch17.html#176-android-14-gki">17.6 编译 Android 14 GKI</a></li>
+<li><a href="ch17.html#177">17.7 打包并检查烧录文件</a></li>
+<li><a href="ch17.html#178">17.8 烧写</a></li>
+<li><a href="ch17.html#179-bootscr-5">17.9 启动：boot.scr + 5 秒打断</a></li>
+<li><a href="ch17.html#1710-root-linux-zone">17.10 root Linux 内启动两个 zone</a></li>
+<li><a href="ch17.html#1711-zone">17.11 三个 zone 的网络配置</a></li>
+<li><a href="ch17.html#1712">17.12 服务使用与验证</a></li>
+<li><a href="ch17.html#1713">17.13 一页验收清单</a></li>
+</ul>
+</li>
+</ul>
+</div></nav>
+    <div class="side-note">本手册按当前系统整理：zone0 Linux、zone1 AI Linux、zone2 Android 14、RT-Thread AMP。 · <a href="../rk3588-hvisor-manual.html">单文件版</a></div>
+  </aside>
+  <main class="content">
+    <div class="topbar">
+      <span><a href="index.html">RK3588 hvisor 多 zone 部署手册</a> / 17. 端到端操作流程</span>
+      <button class="print-btn" onclick="window.print()">打印 / 导出 PDF</button>
+    </div>
+    <article><h2 id="17">17. 端到端操作流程<a class="headerlink" href="#17" title="Permanent link">#</a></h2>
+<blockquote>
+<p>这一章把 §1–§16 串成“照着做”的顺序。命令中的 <code>&lt;SDK&gt;</code>、<code>&lt;ANDROID_SDK&gt;</code>、IP 和分区名都要按现场替换（当前 <code>boot.scr</code> 使用 <code>hvisor_boot</code>=GPT 第 5 分区）。所有示例都不包含真实密钥、密码、序列号。</p>
+</blockquote>
+<h3 id="171-sdk_origin">17.1 准备主机、目录与 <code>sdk_origin</code><a class="headerlink" href="#171-sdk_origin" title="Permanent link">#</a></h3>
+<p><strong>目标机</strong>：RK3588 板卡、128GB eMMC、串口（UART2）、USB OTG；主机与板卡在同一网段，主机示例 IP <code>192.168.255.1</code>。</p>
+<p><strong>主机依赖</strong>：只需要 Docker、Git、<code>fuse-overlayfs</code>（或可用的 <code>sudo mount -t overlay</code>）以及串口/烧录工具。Rust、ARM GCC、<code>arm-none-eabi</code> GCC、<code>scons</code>、Python 2.7/3、<code>7z</code>、<code>debugfs</code>、打包工具都在 <code>program/build/Dockerfile</code> 构建的统一镜像 <code>hvisor-builder:22.04</code> 内，<strong>不挂载宿主机工具链</strong>。</p>
+<pre><code class="language-bash">sudo apt install -y git docker.io fuse-overlayfs \
+  picocom minicom sshpass android-tools-adb android-tools-fastboot
+</code></pre>
+<p><strong>目录布局</strong>（与 <code>program/build/*.sh</code> 的默认路径一致；可用 <code>HAIER</code>/<code>SDK</code>/<code>ANDROID_SDK</code>/<code>SDK_ORIGIN</code>/<code>OUT</code>/<code>ANDROID_OUT</code>/<code>ARCHIVE</code>/<code>IMAGE</code> 覆盖）：</p>
+<pre><code class="language-text">~/data/haier/
+├── program/                         # 本仓库（构建脚本与板级文件）
+├── sdk_origin/                      # 原始压缩包与预编译输入
+│   ├── linux61/
+│   │   ├── base-v1.1.1e/            # linux_sdk_tar/*.split00..04 + md5sum.txt + sdk_tools.sh
+│   │   ├── bundle/                  # rk3588-v1.1.1e→v1.3.0e 的 4 个 .7z 升级包
+│   │   └── rootfs/Debian12-Xfce_rootfs_v1.2-73_20260130.7z
+│   ├── android14/                   # Rockchip_Android14.0_SDK_RELEASE.tar.gz00..20 + md5sum.txt
+│   └── prebuilt-inputs.zip          # librkllmrt.so、RKLLM 模型、zone1-python/
+├── hvisor/                          # 下一步从 luanlai/haier 分支克隆
+└── linux61_sdk/ android14_sdk/ out/ android-out/ deploy/   # 由脚本生成
+</code></pre>
+<p><code>sdk_origin/prebuilt-inputs.zip</code> 只包含：</p>
+<pre><code class="language-text">librkllmrt.so
+MiniCPM4-0.5B_w8a8_rk3588_1.3.0.rkllm
+zone1-python/
+</code></pre>
+<p><code>trust.img</code>、<code>MiniLoaderAll.bin</code> 和 <code>amp.img</code> 不在 zip 中，由编译阶段从 Linux SDK 的 <code>rkbin</code>、U-Boot SPL（保留 SDK/rkbin 的 DDR/usbplug）和 RT-Thread 源码生成。</p>
+<h3 id="172-hvisorluanlaihaier">17.2 克隆 hvisor（<code>luanlai/haier</code> 分支）<a class="headerlink" href="#172-hvisorluanlaihaier" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd ~/data/haier
+git clone --recurse-submodules -b luanlai/haier \
+  git@github.com:agicy/hvisor.git hvisor
+cd hvisor
+git checkout e92d73aef24cfd77401bceb8542589a6afc3d6ab
+git submodule update --init --recursive
+</code></pre>
+<ul>
+<li>仓库：<code>git@github.com:agicy/hvisor.git</code>（也可用 <code>https://github.com/agicy/hvisor.git</code>）；分支 <code>luanlai/haier</code>，当前验证提交 <code>e92d73aef24cfd77401bceb8542589a6afc3d6ab</code>；</li>
+<li><code>hvisor-tool</code> 已包含在 monorepo 内，<code>hvisor-tool/common/third_party/cJSON</code> 是必需子模块；</li>
+<li>后续脚本默认读取 <code>~/data/haier/hvisor</code>（<code>HV</code> 可覆盖），板级配置在 <code>platform/aarch64/sysoul_x3300/</code>。</li>
+</ul>
+<h3 id="173-sdk">17.3 解压 SDK 并刷入板级文件<a class="headerlink" href="#173-sdk" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd ~/data/haier
+./program/build/extract-sdks.sh
+</code></pre>
+<p>脚本在 <code>hvisor-builder:22.04</code> 内完成（镜像不存在时会自动 <code>docker build</code>）：</p>
+<ol>
+<li>校验 <code>sdk_origin</code> 下的 md5；</li>
+<li>解压并本地 <code>repo sync -l</code> Linux 6.1 SDK，顺序应用 4 个 bundle，建立 <code>.chips/rk3588</code> 软链；</li>
+<li>解压并本地 <code>repo sync -l</code> Android 14 SDK（使用镜像内 Python 3）；同步完成后默认删除 Android <code>.repo</code> 元数据以节省约 86 GiB 空间（需要保留时设 <code>KEEP_REPO=1</code>）；</li>
+<li>宿主机侧运行 <code>program/sdk-patches/apply.sh</code>，把 sysoul_x3300 的 DTS/defconfig/product 文件刷入两个 SDK（<code>APPLY=0</code> 可跳过）。</li>
+</ol>
+<p>要求 <code>linux61_sdk/</code> 和 <code>android14_sdk/</code> 目标目录不存在或为空，否则脚本拒绝覆盖。产物为 <code>linux61_sdk/</code> 与 <code>android14_sdk/</code>。</p>
+<h3 id="174">17.4 准备预编译输入<a class="headerlink" href="#174" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd ~/data/haier
+./program/build/fetch-inputs.sh
+</code></pre>
+<p>同样在 <code>hvisor-builder:22.04</code> 内执行，宿主机不需要 Python/unzip/pip：</p>
+<ul>
+<li>从 <code>sdk_origin/prebuilt-inputs.zip</code> 解出到 <code>out/model/</code>、<code>out/rkllm/librkllmrt.so</code>、<code>out/rootfs/zone1-python/</code>；</li>
+<li>复制 <code>program/inputs/parameter.txt</code> 到 <code>out/final/Image/parameter.txt</code> 和 <code>out/final/parameter.txt</code>；</li>
+<li>输入已存在时自动复用；可用 <code>PREBUILT_ZIP</code> 指定其他 zip，或用 <code>MODEL_URL</code>/<code>RKLLM_URL</code> 下载，<code>PY_REFRESH=1</code> 会在容器内用 pip 重建 zone1 Python payload。</li>
+</ul>
+<h3 id="175-linux-hvisor-u-boot-dtb-amp">17.5 编译 Linux / hvisor / U-Boot / DTB / AMP<a class="headerlink" href="#175-linux-hvisor-u-boot-dtb-amp" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd ~/data/haier
+./program/build/run.sh
+</code></pre>
+<ul>
+<li>Linux SDK 通过宿主机 overlay 挂载（写操作只落 <code>program/build/overlay/upper</code>，lower SDK 不变）；<code>hvisor</code> 仓库可写，产物写入 <code>out/</code>；</li>
+<li>使用镜像内 <code>nightly-2026-11-01</code> Rust 工具链（<code>rust-src</code>/<code>llvm-tools-preview</code>/<code>cargo-binutils</code>）、Linux SDK prebuilt AArch64 GCC、镜像内 <code>arm-none-eabi</code> GCC 与 <code>scons</code>；</li>
+<li>主要产物：
+<ul>
+<li><code>out/boot/</code>：<code>hvisor.bin</code>、<code>Image</code>、<code>sysoul_iron.dtb</code>、<code>zone0.dtb</code>、<code>zone1-linux-npu.dtb</code>、<code>zone2-android.dtb</code>、<code>rk3588-sysoul_x3300.dtb</code>、<code>boot.cmd</code>、<code>boot.scr</code>、<code>uboot.img</code>（4 MiB 双份 U-Boot FIT）；</li>
+<li><code>out/hvisor-tool/</code>：<code>hvisor</code>、<code>hvisor.ko</code>；</li>
+<li><code>out/final/Image/</code>：<code>trust.img</code>、<code>MiniLoaderAll.bin</code>、<code>amp.img</code>（分别由 <code>trust_merger</code>、U-Boot SPL（保留 SDK/rkbin 的 DDR/usbplug）+ <code>boot_merger</code>、SDK RT-Thread <code>scons</code> 生成）；</li>
+<li><code>out/model/</code>、<code>out/network/</code>。</li>
+</ul>
+</li>
+</ul>
+<p><code>MiniLoaderAll.bin</code> 必须包含 rkbin DDR init firmware（≥ 400,000 B 且含 <code>ddr-v1.</code>，当前 510,400 B）；构建脚本不再传 <code>--tpl</code>，<code>preflight.py</code> 会校验，坏的 358,848 B 版本会在烧录时被拒绝。</p>
+<p><code>run.sh</code> 只负责编译，不打包；打包统一由 <code>package.sh</code> 完成。</p>
+<h3 id="176-android-14-gki">17.6 编译 Android 14 GKI<a class="headerlink" href="#176-android-14-gki" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd ~/data/haier
+./program/build/run-android.sh
+</code></pre>
+<ul>
+<li>Android 14 SDK 通过 <code>android-out/overlay</code> 挂载；构建输出在 <code>android-out/out/target/product/sysoul_x3300/</code>，最终镜像也会复制到 <code>android-out/rockdev/Image-sysoul_x3300/</code>；</li>
+<li>默认执行 <code>lunch sysoul_x3300-userdebug</code> 和 <code>./build.sh -AKC -d rk3588-sysoul_x3300 -J$(nproc)</code>（可用 <code>ANDROID_BUILD_ARGS</code> 覆盖；不带 <code>-u</code>，烧录用 <code>update.img</code> 由打包阶段用 Linux U-Boot/MiniLoaderAll 生成）；默认 <code>SKIP_ABI_CHECKS=true</code>；</li>
+<li>产物：<code>boot.img</code>、<code>init_boot.img</code>、<code>vendor_boot.img</code>、<code>super.img</code>、<code>dtbo.img</code>、<code>vbmeta.img</code>、<code>baseparameter.img</code>、<code>kernel</code>、<code>resource.img</code>、<code>parameter.txt</code> 等；<code>recovery.img</code> 不写入 zone2 系统盘；</li>
+<li>脚本会安装 zone2 模块列表（含 <code>phy-rockchip-inno-usb2.ko</code> 等），并在构建后检查 Bluetooth/WiFi feature XML、wakelock 服务文件以及 <code>init.rk30board.rc</code> 对 <code>init.sysoul.rc</code> 的 import（否则服务不会执行）；</li>
+</ul>
+<h3 id="177">17.7 打包并检查烧录文件<a class="headerlink" href="#177" title="Permanent link">#</a></h3>
+<pre><code class="language-bash">cd ~/data/haier
+./program/build/package.sh
+</code></pre>
+<p><code>package.sh</code> 在容器内依次执行：</p>
+<ol>
+<li><code>make-disk-images.sh</code>：从零创建 <code>zone0_data.img</code>（8 GiB ext4）、<code>zone1_data.img</code>（16 GiB ext4）、<code>zone2_data.img</code>（8 GiB GPT <code>userdata</code>）、<code>zone2_android.img</code>（8 GiB 嵌套 GPT）；</li>
+<li><code>update-android-zone2.sh</code>：解包/修补 Android 镜像，写入 <code>zone2_android.img</code>（含 raw LP <code>super</code> 和预格式化 ext4 <code>metadata</code>），并把 zone2 Image/ramdisk/vendor-ramdisk 放入 <code>out/hvisor_boot-tree/</code>；</li>
+<li><code>make-rootfs.sh</code>：用 <code>sdk_origin</code> 的 Debian 12 base 生成 zone0/zone1 rootfs（8 GiB/12 GiB），写入 hvisor-tool、配置、服务、zone1 payload、RKLLM runtime/模型；随后 <code>make-hvisor-boot.sh</code> 生成 zone0/zone1 initramfs、更新 DTB initrd 窗口与 zone2 config 地址、生成 512 MiB <code>hvisor_boot.ext4</code>；</li>
+<li><code>make-deploy.sh</code>：组装最小 <code>update.img</code>（bootloader + hvisor_boot + amp）并复制直接分区镜像、生成校验和、运行 <code>preflight.py</code>。</li>
+</ol>
+<p>最终可烧录文件都在 <code>~/data/haier/deploy/</code>：</p>
+<pre><code class="language-text">deploy/
+├── update.img / update.img.md5       # bootloader + hvisor_boot + amp
+├── bootloader/{MiniLoaderAll.bin,trust.img,uboot.img,misc.img}
+├── boot/{hvisor_boot.ext4,amp.img}
+├── direct/{zone0_rootfs.img,zone0_data.img,zone1_rootfs.img,zone1_data.img,zone2_android.img,zone2_data.img}
+├── Image/                            # 打包中间镜像副本
+├── package-file
+├── checksums.sha256 / direct-checksums.sha256 / checksums.all.sha256
+├── direct-sizes.txt
+└── preflight.log
+</code></pre>
+<p>烧录脚本在 <code>program/build/</code>：<code>flash-update-img.sh</code>（烧 update.img，§7.4）、<code>flash-full-deploy.sh</code>（direct 分区烧录，§7.5）、<code>rebind-gpu.sh</code>（Android GPU 首次 probe 失败绕过，§7.6）。磁盘紧张时用 <code>program/build/prune-android-out.sh</code> 裁剪 <code>android-out/</code>（默认 dry-run，<code>--apply</code> 才删除；保留 <code>package.sh</code>/<code>preflight.py</code> 必需的最小集）。</p>
+<p>检查：</p>
+<pre><code class="language-bash">tail -n 60 ~/data/haier/deploy/preflight.log
+(cd ~/data/haier/deploy &amp;&amp; sha256sum -c checksums.all.sha256)
+</code></pre>
+<p><code>preflight.log</code> 应显示 <code>PREFLIGHT: ... 0 failures</code>，并覆盖 <code>update.img</code> 解包、<code>boot.cmd</code>、<code>parameter.txt</code>、rootfs 与 initrd 窗口、zone2 vendor ramdisk 模块（含 USB2 PHY）、non-A/B super 与 metadata ext4、Android feature/wakelock、DTB PWM/dclk、virtio IRQ、blk 分区标签、内核 vermagic 等检查。</p>
+<h3 id="178">17.8 烧写<a class="headerlink" href="#178" title="Permanent link">#</a></h3>
+<p>完整的烧录流程（制品校验、Loader/Maskrom 模式、update.img 与 direct 两条路径、故障对照）见 <strong>§7</strong>。速查：</p>
+<p><strong>只烧 update.img（最小整包：loader + GPT + trust/uboot/misc + hvisor_boot + amp）</strong>：</p>
+<pre><code class="language-bash">cd ~/data/haier/program/build
+./flash-update-img.sh --dry-run     # 校验 md5/SFI/loader，打印命令
+./flash-update-img.sh               # Loader 直接 UF；Maskrom 先 DB loader 再 UF
+</code></pre>
+<p>手动等价（Maskrom 先 <code>DB</code> 好 loader）见 §7.4。</p>
+<p><strong>direct 全量分区（11 个分区 + loader）</strong>：</p>
+<pre><code class="language-bash">cd ~/data/haier/program/build
+./flash-full-deploy.sh --dry-run
+./flash-full-deploy.sh                # 全新 eMMC/GPT 不匹配时加 --write-parameter
+</code></pre>
+<p>手动 <code>WL</code>/<code>UL</code> 列表见 §7.5；也可在 root Linux 内按 <code>by-partlabel</code> 用 <code>dd</code> 写六个大盘。<strong>不要</strong>用坏 loader（358,848 B）烧录；脚本会拒绝它。烧完执行冷启动并看 UART2 日志（§7.6、§17.9）。</p>
+<h3 id="179-bootscr-5">17.9 启动：boot.scr + 5 秒打断<a class="headerlink" href="#179-bootscr-5" title="Permanent link">#</a></h3>
+<ol>
+<li>串口接 UART2，1500000 8N1；上电。</li>
+<li>U-Boot 打印 <code>Hit key to stop autoboot('CTRL+C'): 5</code>：
+<ul>
+<li>需要维护：5 秒内按键（Ctrl+C）进 prompt；</li>
+<li>不打断：执行默认 <code>bootcmd</code>。</li>
+</ul>
+</li>
+<li>默认 <code>bootcmd</code> 是 Rockchip 的 <code>RKIMG_BOOTCOMMAND</code>：</li>
+</ol>
+<pre><code class="language-text">boot_android ${devtype} ${devnum};boot_fit;bootrkp;run distro_bootcmd;
+</code></pre>
+<p>其中 <code>distro_bootcmd</code> 用 <code>part list mmc 0 -bootable</code> 找到 bootable 分区（<code>hvisor_boot</code>，第 5 分区），在其根目录查找 <code>boot.scr</code> 并 <code>source</code>（脚本被读到 <code>scriptaddr=0x00300000</code>）。这要求 <code>parameter.txt</code> 中 <code>hvisor_boot</code> 带 <code>:bootable</code>（<code>0x00100000@0x0000a000(hvisor_boot:bootable)</code>）。</p>
+<ol start="4">
+<li><code>boot.scr</code> 加载并执行（<code>hvisor_boot</code> 为 GPT 第 5 分区）：</li>
+</ol>
+<pre><code class="language-text">ext4load mmc 0:5 0x500000 hvisor.bin
+ext4load mmc 0:5 0x400000 sysoul_iron.dtb
+ext4load mmc 0:5 0x21000000 zone0.dtb
+ext4load mmc 0:5 0x21400000 Image
+ext4load mmc 0:5 0x24000000 zone0-initramfs.cpio.gz
+bootm 0x500000 - 0x400000
+</code></pre>
+<ol start="5">
+<li>看到 hvisor 日志、zone0 内核启动、登录提示。</li>
+<li>若没进 hvisor：
+<ul>
+<li>确认 <code>hvisor_boot</code> 分区号、ext4 读取、GPT 中 <code>hvisor_boot</code> 是否 bootable（<code>part list mmc 0 -bootable devplist; printenv devplist</code> 应输出 5）；</li>
+<li><code>printenv bootcmd</code>/<code>bootdelay</code>；本 U-Boot 为 <code>CONFIG_ENV_IS_NOWHERE</code>（<code>Using default environment</code>），旧环境覆盖时 <code>env default -a</code>；</li>
+<li>手动应急：<code>ext4load mmc 0:5 0x43000000 boot.scr; source 0x43000000</code>。</li>
+</ul>
+</li>
+</ol>
+<h3 id="1710-root-linux-zone">17.10 root Linux 内启动两个 zone<a class="headerlink" href="#1710-root-linux-zone" title="Permanent link">#</a></h3>
+<p>正常启动由 zone0 rootfs 内的 systemd 服务自动完成：</p>
+<ul>
+<li><code>hvisor-virtio.service</code>：加载 <code>hvisor.ko</code> 并执行 <code>hvisor virtio start /opt/hvisor/configs/zones-npu-android.json</code>，随后 <code>wait-virtio-ready.sh</code> 起两个 console reader（并写 <code>/run/hvisor-zone1.pty</code>、<code>/run/hvisor-zone2.pty</code>）；</li>
+<li><code>hvisor-dclk.service</code>：设置 zone2 display 所需 dclk；</li>
+<li><code>hvisor-zones.service</code>：等 virtio 就绪后先对 <code>zone1_data</code>（<code>/dev/disk/by-partlabel/zone1_data</code>，ext4 on virtio-blk）做 <code>e2fsck -p</code>（失败回退 <code>e2fsck -fy</code>）再依次启动 zone1/zone2，避免 zone1 挂载时在 virtio-blk 上做慢速 journal recovery；</li>
+<li><code>hvisor-gpu-rebind.service</code>：等 zone2 首次 GPU probe 失败后注入 rebind（§10.4）；</li>
+<li><code>zone0-net.service</code> / <code>zone0-dhcp.service</code>：创建 br0/tap0/tap1 和 DHCP。</li>
+</ul>
+<p>手工调试：</p>
+<pre><code class="language-bash">systemctl status hvisor-virtio hvisor-dclk hvisor-zones
+journalctl -u hvisor-virtio -f
+
+cd /opt/hvisor
+insmod ./hvisor.ko
+nohup ./hvisor virtio start ./configs/zones-npu-android.json \
+  &gt; /var/log/hvisor-virtio.log 2&gt;&amp;1 &amp;
+
+# virtio 就绪后启动两个 guest
+./hvisor zone start ./configs/zone1-linux-npu.json
+./hvisor zone start ./configs/zone2-android.json
+./hvisor zone list
+</code></pre>
+<ul>
+<li><code>zones-npu-android.json</code> 是 virtio 后端设备/内存配置；<code>zone1-linux-npu.json</code> 和 <code>zone2-android.json</code> 是各自 zone 配置；</li>
+<li><code>virtio start</code> 必须先于 <code>zone start</code>；</li>
+<li>控制台日志由 <code>wait-virtio-ready.sh</code> 导出到 <code>/var/log/hvisor/zone1-console.log</code> 和 <code>/var/log/hvisor/zone2-console.log</code>；</li>
+<li>停 zone：<code>/opt/hvisor/hvisor zone shutdown -id 2</code>、<code>/opt/hvisor/hvisor zone shutdown -id 1</code>；</li>
+<li>zone2 启动后若 SurfaceFlinger 崩溃循环、<code>sys.boot_completed</code> 为空，多半是 GPU 首次 probe 失败：zone0 的 <code>hvisor-gpu-rebind.service</code> 会在启动时自动 rebind（§10.4）；也可在主机执行 <code>program/build/rebind-gpu.sh</code>（§7.6）。</li>
+</ul>
+<h3 id="1711-zone">17.11 三个 zone 的网络配置<a class="headerlink" href="#1711-zone" title="Permanent link">#</a></h3>
+<p><strong>拓扑：</strong></p>
+<pre><code class="language-text">PC/服务器 192.168.255.1
+        |
+   br0（zone0）192.168.255.2
+     |-- tap0 -&gt; zone1 192.168.255.3
+     `-- tap1 -&gt; zone2 192.168.255.4
+</code></pre>
+<figure class="svg-figure"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" role="img" aria-label="三个 zone 的网络拓扑与地址">
+  <defs>
+    <marker id="arrow6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .t { font-family: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", sans-serif; }
+      .title { font-size: 23px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #64748b; }
+      .h { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .b { font-size: 11px; fill: #334155; }
+      .s { font-size: 10px; fill: #64748b; }
+      .c { font-size: 10px; font-family: "JetBrains Mono", Consolas, monospace; fill: #1e3a8a; }
+      .a { stroke: #64748b; stroke-width: 1.6; fill: none; marker-end: url(#arrow6); }
+      .d { stroke: #2563eb; stroke-width: 1.6; fill: none; marker-end: url(#arrow6); stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+  <rect width="1200" height="600" fill="#f8fafc"/>
+  <text x="40" y="42" class="t title">三个 zone 的网络拓扑</text>
+  <text x="40" y="66" class="t sub">PC/服务器 .1 ↔ zone0 br0 .2 ↔ tap0/tap1 ↔ zone1 .3 / zone2 .4；服务在 zone1:8080</text>
+
+  <rect x="40" y="110" width="250" height="92" rx="12" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="58" y="136" class="t h">PC / 服务器</text>
+  <text x="58" y="158" class="t c">192.168.255.1/24</text>
+  <text x="58" y="178" class="t b">SSH / 浏览器 / TFTP</text>
+
+  <rect x="370" y="100" width="430" height="112" rx="12" fill="#dbeafe" stroke="#93c5fd"/>
+  <text x="390" y="126" class="t h">zone0 · root Linux</text>
+  <text x="390" y="148" class="t c">br0 192.168.255.2/24</text>
+  <text x="390" y="168" class="t b">hvisor-tool · DHCP/NAT（可选）</text>
+  <text x="390" y="188" class="t s">成员：eth0 / tap0 / tap1</text>
+
+  <path class="a" d="M 290 156 L 370 156"/>
+  <text x="300" y="146" class="t s">eth0</text>
+
+  <rect x="330" y="260" width="220" height="46" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="346" y="279" class="t h">tap0</text>
+  <text x="346" y="296" class="t s">zone1 的 virtio-net</text>
+  <rect x="600" y="260" width="220" height="46" rx="9" fill="#ffffff" stroke="#d5dbe3"/>
+  <text x="616" y="279" class="t h">tap1</text>
+  <text x="616" y="296" class="t s">zone2 的 virtio-net</text>
+
+  <path class="a" d="M 480 212 L 440 260"/>
+  <path class="a" d="M 690 212 L 710 260"/>
+  <path class="a" d="M 440 306 L 410 370"/>
+  <path class="a" d="M 710 306 L 740 370"/>
+
+  <rect x="250" y="376" width="280" height="96" rx="12" fill="#f0fdfa" stroke="#99f6e4"/>
+  <text x="268" y="402" class="t h">zone1 · AI Linux</text>
+  <text x="268" y="424" class="t c">eth0 192.168.255.3/24</text>
+  <text x="268" y="444" class="t b">Flask + gunicorn :8080</text>
+  <text x="268" y="462" class="t s">default via 192.168.255.2</text>
+
+  <rect x="610" y="376" width="280" height="96" rx="12" fill="#fff7ed" stroke="#fdba74"/>
+  <text x="628" y="402" class="t h">zone2 · Android</text>
+  <text x="628" y="424" class="t c">eth0 192.168.255.4/24</text>
+  <text x="628" y="444" class="t b">Chrome / WebView</text>
+  <text x="628" y="462" class="t s">default via 192.168.255.2</text>
+
+  <path class="d" d="M 610 420 C 570 510, 500 500, 530 420"/>
+  <text x="470" y="520" class="t s">浏览器访问 http://192.168.255.3:8080/</text>
+
+  <rect x="40" y="542" width="1120" height="38" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="58" y="566" class="t b">关键：tap0/tap1 必须先创建并加入 br0，再执行 hvisor virtio start；zone1/zone2 使用静态 IP，默认路由指向 zone0。</text>
+</svg>
+<figcaption>图 17-1 三个 zone 的网络拓扑与地址</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th>节点</th>
+<th>IP</th>
+<th>接口</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PC/服务器</td>
+<td>192.168.255.1/24</td>
+<td>物理网口</td>
+<td>开发/SSH/浏览器</td>
+</tr>
+<tr>
+<td>zone0</td>
+<td>192.168.255.2/24</td>
+<td>br0</td>
+<td>网关、hvisor-tool</td>
+</tr>
+<tr>
+<td>zone1</td>
+<td>192.168.255.3/24</td>
+<td>eth0（virtio-net/tap0）</td>
+<td>AI/Web 服务</td>
+</tr>
+<tr>
+<td>zone2</td>
+<td>192.168.255.4/24</td>
+<td>eth0（virtio-net/tap1）</td>
+<td>Android 浏览器</td>
+</tr>
+</tbody>
+</table>
+<p><strong>zone0：先建 tap 和网桥，再启动 virtio 后端：</strong></p>
+<pre><code class="language-bash">ip tuntap add dev tap0 mode tap
+ip tuntap add dev tap1 mode tap
+ip link set tap0 up
+ip link set tap1 up
+
+ip link add br0 type bridge
+ip link set eth0 master br0
+ip link set tap0 master br0
+ip link set tap1 master br0
+ip addr add 192.168.255.2/24 dev br0
+ip link set br0 up
+</code></pre>
+<blockquote>
+<p>也可以在 NetworkManager 里建 br0 和两个 tap；关键是 tap0/tap1 要在 <code>hvisor virtio start</code> 之前存在，并且都在 br0 里。</p>
+</blockquote>
+<p><strong>zone1：</strong></p>
+<pre><code class="language-bash">ip addr add 192.168.255.3/24 dev eth0
+ip link set eth0 up
+ip route add default via 192.168.255.2
+</code></pre>
+<p><strong>zone2 Android：</strong></p>
+<pre><code class="language-bash"># Android root shell / adb shell；或系统设置里配静态 IP
+ip addr add 192.168.255.4/24 dev eth0
+ip link set eth0 up
+ip route add default via 192.168.255.2
+</code></pre>
+<p><strong>连通性检查：</strong></p>
+<pre><code class="language-bash"># zone0
+ip link show master br0          # eth0/tap0/tap1 都应在桥内
+ping -c4 192.168.255.3
+ping -c4 192.168.255.4
+# zone1 / zone2 内
+ping -c4 192.168.255.1
+ping -c4 192.168.255.2
+</code></pre>
+<ul>
+<li>没有外网需求时，可以只保留 br0 内网段；</li>
+<li>需要外网时，在 zone0 开 <code>ip_forward</code>/NAT；DNS 可用 <code>192.168.255.1</code> 或现场 DNS；</li>
+<li>服务只在 zone1 的 8080 端口，Android/PC 浏览器访问 <code>http://192.168.255.3:8080/</code>。</li>
+</ul>
+<h3 id="1712">17.12 服务使用与验证<a class="headerlink" href="#1712" title="Permanent link">#</a></h3>
+<pre><code class="language-bash"># 状态
+curl -s http://192.168.255.3:8080/api/status | python3 -m json.tool
+
+# 一问一答 + SSE 流式
+curl -N -X POST http://192.168.255.3:8080/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{&quot;question&quot;:&quot;用三句话介绍杭州。&quot;}'
+
+# 指标
+curl -s http://192.168.255.3:8080/api/metrics | python3 -m json.tool
+</code></pre>
+<ul>
+<li>浏览器：<code>http://192.168.255.3:8080/</code>；</li>
+<li>Android 浏览器同一地址；只保留当前问答，刷新即清空；</li>
+<li>参数固定在服务端：temperature 0.8 / max tokens 256 / max_context 2048 / thinking off；</li>
+<li>日志：</li>
+</ul>
+<pre><code class="language-bash"># zone1
+journalctl -u rkllm-web -f
+# zone0
+tail -f /var/log/hvisor-virtio.log
+dmesg | tail
+</code></pre>
+<ul>
+<li>停服务/停 zone：</li>
+</ul>
+<pre><code class="language-bash">systemctl stop rkllm-web
+./hvisor zone shutdown -id 2
+./hvisor zone shutdown -id 1
+</code></pre>
+<h3 id="1713">17.13 一页验收清单<a class="headerlink" href="#1713" title="Permanent link">#</a></h3>
+<ul>
+<li>[ ] SDK/工具链版本固定；hvisor/hvisor-tool ABI 一致；</li>
+<li>[ ] <code>preflight.log</code> 0 failures；<code>update.img</code> md5/SFI 校验通过；loader 含 <code>ddr-v1.</code>；<code>hvisor_boot</code> 在 GPT 中 bootable；</li>
+<li>[ ] hvisor.bin、boot.scr、DTB、Image、zone kernel/DTB 在 hvisor_boot；</li>
+<li>[ ] GPT 分区名/偏移与 §4.2 一致；hvisor_boot ext4 可读；</li>
+<li>[ ] amp 分区/U-Boot AMP/UART5 输出；</li>
+<li>[ ] zone0/zone1 rootfs ro + data overlay；</li>
+<li>[ ] zone2 系统盘 nested GPT 无 userdata；zone2_data GPT userdata；</li>
+<li>[ ] Android fstab <code>/dev/block/vdb1</code>、SELinux、recovery fstab；</li>
+<li>[ ] <code>hvisor virtio start</code> 先于 <code>hvisor zone start</code>；</li>
+<li>[ ] zone1 SCMI dmesg 正常、NPU 可用；</li>
+<li>[ ] br0/tap0/tap1、三 zone ping；</li>
+<li>[ ] <code>hvisor-gpu-rebind.service</code> 在冷启动后自动 rebind 成功（<code>Probed as mali0</code>），<code>sys.boot_completed=1</code>；</li>
+<li>[ ] <code>/api/status</code> ready、<code>/api/chat</code> 流式、tok/s 实测；</li>
+<li>[ ] 回滚：hvisor_boot 备份、rootfs 旧版本、userdata 备份。</li>
+</ul>
+<blockquote>
+<p>当前系统按 Android 14/GKI 维护；本文档记录当前部署配置，性能数据以实测为准。</p>
+</blockquote>
+
+<nav class="pager" aria-label="章节导航"><a class="prev" href="ch16.html">&larr; 16. 附录</a><a class="home" href="index.html">目录</a><span class="next"></span></nav>
+</article>
+    <div class="article-footer">RK3588 hvisor 多 zone 部署手册</div>
+  </main>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. zone0：根 Linux — RK3588 hvisor 多 zone 部署手册</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/multipage.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">RK</div>
+      <div><strong>hvisor 多 zone</strong><span>RK3588 部署手册</span></div>
+    </div>
+    <div class="side-version">Android 14 · GKI</div>
+    <nav class="toc"><div class="toc">
+<ul>
+<li><a href="index.html">封面与目录</a></li>
+<li><a href="ch01.html">1. 概述</a>
+<ul>
+<li><a href="ch01.html#11">1.1 目标</a></li>
+<li><a href="ch01.html#12">1.2 读者</a></li>
+<li><a href="ch01.html#13">1.3 术语</a></li>
+</ul>
+</li>
+<li><a href="ch02.html">2. 版本与硬件</a>
+<ul>
+<li><a href="ch02.html#21">2.1 硬件</a></li>
+<li><a href="ch02.html#22">2.2 软件基线</a></li>
+</ul>
+</li>
+<li><a href="ch03.html">3. 总体架构</a></li>
+<li><a href="ch04.html">4. 分区方案</a>
+<ul>
+<li><a href="ch04.html#41">4.1 三个系统盘 + 三个数据盘</a></li>
+<li><a href="ch04.html#42-host-gpt">4.2 Host GPT</a></li>
+<li><a href="ch04.html#43-zone2_android-8gib-gpt">4.3 zone2_android 系统盘（8GiB，嵌套 GPT）</a></li>
+<li><a href="ch04.html#44-zone2_data8gib">4.4 zone2_data（8GiB）</a></li>
+</ul>
+</li>
+<li><a href="ch05.html">5. 启动链</a>
+<ul>
+<li><a href="ch05.html#51-u-boot">5.1 U-Boot</a></li>
+<li><a href="ch05.html#52">5.2 地址</a></li>
+<li><a href="ch05.html#53-amp">5.3 AMP</a></li>
+</ul>
+</li>
+<li><a href="ch06.html">6. 编译与产物</a>
+<ul>
+<li><a href="ch06.html#61-hvisor">6.1 hvisor</a></li>
+<li><a href="ch06.html#62-hvisor-tool">6.2 hvisor-tool</a></li>
+<li><a href="ch06.html#63-amp">6.3 AMP</a></li>
+<li><a href="ch06.html#64-minicpm4">6.4 MiniCPM4 模型</a></li>
+<li><a href="ch06.html#65-rootfs">6.5 rootfs</a></li>
+<li><a href="ch06.html#66-u-boot-bootscr">6.6 U-Boot 与 boot.scr</a></li>
+<li><a href="ch06.html#67-linux-kernelzone0zone1">6.7 Linux kernel（zone0/zone1）</a></li>
+<li><a href="ch06.html#68-android-guestandroid-14-gki">6.8 Android guest（Android 14 / GKI）</a></li>
+<li><a href="ch06.html#69">6.9 前端</a></li>
+<li><a href="ch06.html#610-updateimg">6.10 update.img 与分区镜像</a></li>
+</ul>
+</li>
+<li><a href="ch07.html">7. 烧写与首次部署</a>
+<ul>
+<li><a href="ch07.html#71">7.1 烧录制品与校验</a></li>
+<li><a href="ch07.html#72">7.2 工具与连接</a></li>
+<li><a href="ch07.html#73-loader-maskrom">7.3 进入 Loader / Maskrom 模式</a></li>
+<li><a href="ch07.html#74-updateimg">7.4 update.img 烧录（最小整包，只更新启动链）</a></li>
+<li><a href="ch07.html#75-direct-11-loader">7.5 direct 分区烧录（11 个分区 + loader）</a></li>
+<li><a href="ch07.html#76-gpu-rebind">7.6 首次启动、验证与 GPU rebind</a></li>
+<li><a href="ch07.html#77">7.7 烧录与启动故障对照</a></li>
+</ul>
+</li>
+<li><a class="active" href="ch08.html">8. zone0：根 Linux</a></li>
+<li><a href="ch09.html">9. zone1：AI Linux</a>
+<ul>
+<li><a href="ch09.html#91">9.1 推理服务</a></li>
+<li><a href="ch09.html#92-virtio-scmi">9.2 VirtIO-SCMI 配置</a></li>
+</ul>
+</li>
+<li><a href="ch10.html">10. zone2：Android guest</a>
+<ul>
+<li><a href="ch10.html#101">10.1 系统盘</a></li>
+<li><a href="ch10.html#102-userdata">10.2 userdata</a></li>
+<li><a href="ch10.html#103-android-14">10.3 Android 14</a></li>
+<li><a href="ch10.html#104-zone2-gpu-probe-rebind">10.4 zone2 GPU 首次 probe 失败与自动 rebind</a></li>
+</ul>
+</li>
+<li><a href="ch11.html">11. RT-Thread AMP</a></li>
+<li><a href="ch12.html">12. Web 与 API</a></li>
+<li><a href="ch13.html">13. 升级、回滚与恢复</a>
+<ul>
+<li><a href="ch13.html#131-hvisor_boot">13.1 hvisor_boot</a></li>
+<li><a href="ch13.html#132-rootfs">13.2 rootfs</a></li>
+<li><a href="ch13.html#133-android">13.3 Android</a></li>
+<li><a href="ch13.html#134-u-boot">13.4 U-Boot 恢复</a></li>
+<li><a href="ch13.html#135-bootloader-loader-maskrom">13.5 Bootloader / 整板恢复（Loader 与 Maskrom）</a></li>
+</ul>
+</li>
+<li><a href="ch14.html">14. 故障排查</a></li>
+<li><a href="ch15.html">15. 已知限制</a></li>
+<li><a href="ch16.html">16. 附录</a>
+<ul>
+<li><a href="ch16.html#161">16.1 分区名</a></li>
+<li><a href="ch16.html#162">16.2 关键路径</a></li>
+<li><a href="ch16.html#163">16.3 部署检查清单</a></li>
+</ul>
+</li>
+<li><a href="ch17.html">17. 端到端操作流程</a>
+<ul>
+<li><a href="ch17.html#171-sdk_origin">17.1 准备主机、目录与 sdk_origin</a></li>
+<li><a href="ch17.html#172-hvisorluanlaihaier">17.2 克隆 hvisor（luanlai/haier 分支）</a></li>
+<li><a href="ch17.html#173-sdk">17.3 解压 SDK 并刷入板级文件</a></li>
+<li><a href="ch17.html#174">17.4 准备预编译输入</a></li>
+<li><a href="ch17.html#175-linux-hvisor-u-boot-dtb-amp">17.5 编译 Linux / hvisor / U-Boot / DTB / AMP</a></li>
+<li><a href="ch17.html#176-android-14-gki">17.6 编译 Android 14 GKI</a></li>
+<li><a href="ch17.html#177">17.7 打包并检查烧录文件</a></li>
+<li><a href="ch17.html#178">17.8 烧写</a></li>
+<li><a href="ch17.html#179-bootscr-5">17.9 启动：boot.scr + 5 秒打断</a></li>
+<li><a href="ch17.html#1710-root-linux-zone">17.10 root Linux 内启动两个 zone</a></li>
+<li><a href="ch17.html#1711-zone">17.11 三个 zone 的网络配置</a></li>
+<li><a href="ch17.html#1712">17.12 服务使用与验证</a></li>
+<li><a href="ch17.html#1713">17.13 一页验收清单</a></li>
+</ul>
+</li>
+</ul>
+</div></nav>
+    <div class="side-note">本手册按当前系统整理：zone0 Linux、zone1 AI Linux、zone2 Android 14、RT-Thread AMP。 · <a href="../rk3588-hvisor-manual.html">单文件版</a></div>
+  </aside>
+  <main class="content">
+    <div class="topbar">
+      <span><a href="index.html">RK3588 hvisor 多 zone 部署手册</a> / 8. zone0：根 Linux</span>
+      <button class="print-btn" onclick="window.print()">打印 / 导出 PDF</button>
+    </div>
+    <article><h2 id="8-zone0-linux">8. zone0：根 Linux<a class="headerlink" href="#8-zone0-linux" title="Permanent link">#</a></h2>
+<ul>
+<li>Debian 12；rootfs ro；full-root overlay；</li>
+<li><code>/data</code>：zone0_data 的 overlay upper/work；</li>
+<li>hvisor-tool、<code>hvisor.ko</code>、zone 配置；</li>
+<li>网络：zone0 管理网，zone1/zone2 的 virtio-net；</li>
+<li><strong>不在这里跑 RKLLM/Python 模型</strong>；AI 服务在 zone1。</li>
+</ul>
+<hr>
+
+<nav class="pager" aria-label="章节导航"><a class="prev" href="ch07.html">&larr; 7. 烧写与首次部署</a><a class="home" href="index.html">目录</a><a class="next" href="ch09.html">9. zone1：AI Linux &rarr;</a></nav>
+</article>
+    <div class="article-footer">RK3588 hvisor 多 zone 部署手册</div>
+  </main>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>
