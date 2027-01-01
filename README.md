@@ -45,6 +45,7 @@ program/
 - [部署手册 Markdown](manual/rk3588-hvisor-manual.md)
 - [部署手册 HTML](manual/rk3588-hvisor-manual.html)
 - [SDK 状态](sdk/sdk-status.md)
+- [virtio-blk ext4 recovery 慢问题报告](docs/virtio-blk-ext4-recovery-slow.md)
 - [构建容器](build/README.md)
 
 ## 当前状态
